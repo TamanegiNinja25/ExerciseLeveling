@@ -32,14 +32,19 @@ A fitness RPG for Android that turns real workouts into daily quests, with a cal
 ### Core RPG loop
 - **Player registration**: a lifestyle questionnaire (body stats, activity, fitness level, goal, equipment, recovery days, reminder time) builds your personal plan.
 - **Daily quests**: push-ups, sit-ups, squats, a run, and one goal-specific task, all scaled to your level. Clear them before midnight.
-- **XP, levels & ranks**: gain XP and climb from **E-Rank to S-Rank**. Each level gives 3 stat points.
-- **Five stats** (STR · AGI · END · VIT · FOC) that grow from the exercises you do, plus points you assign yourself. Your **Power** score sums them up.
+- **XP, levels & ranks**: gain XP and climb from **E-Rank to S-Rank**. Reaching a rank's level (D at Lv 10, C at 20, B at 35, A at 50, S at 70) makes you **eligible**, not promoted.
+- **Weekly update & rank trials**: every **Monday** your last 7 days get a **level-up factor** (0–100) that estimates whether your body can handle the next rank. It weighs consistency 35%, completion 15%, load tolerance 15%, nutrition 20% and recovery 15%. **70+ promotes you one rank** (+3 bonus points and a flame burst). Below 70 you stay, get specific tips, and the next weekly update checks again.
+- **Five stats** (STR · AGI · END · VIT · FOC) that grow from the exercises you do. Your **Power** score sums them up.
+- **Automatic allocation**: each level gives 3 stat points, which are applied automatically when you clear a daily quest, in proportion to the stats that quest trained.
+- **Bonus points** you assign yourself, earned along the way: reaching 50% of the daily quest (+1), finishing a workout (+1, or +2 for A/S-rank), clearing a penalty quest (+1), every 7 days of streak (+2), each achievement (+1), and each rank promotion (+3).
 - **Penalties**: miss a daily quest and you **lose XP**, your **streak resets**, and the next day spawns a **penalty quest**. Ignore that too and you lose more.
-- **Streaks, achievements & titles**: 20 achievements, each worth a stat point, and unlockable titles to show under your name.
+- **Streaks, achievements & titles**: 20 achievements, each worth a bonus point, and unlockable titles to show under your name.
 - **System log**: level-ups, rank-ups, penalties and achievements, each delivered as a notice.
 
 ### Training
-- **18 ranked workouts (E → S)** for bodyweight, dumbbells or a full gym. Higher ranks unlock with level.
+- **18 ranked workouts (E → S)** for bodyweight, dumbbells or a full gym. You can attempt workouts up to one rank above your own.
+- **Exercise levels**: 60 exercises arranged in six category ladders (**Push, Pull, Core, Legs, Cardio, Mobility**), each from **Level 1 Foundation** to **Level 6 Master**, e.g. wall push-up → incline → push-up → diamond → archer → pseudo-planche. Your rank unlocks higher levels (E: 1–2, D: 3, C: 4, B: 5, A/S: 6).
+- **Tutorials for every exercise**: step-by-step instructions, an **animated rep-tempo guide** (lower / pause / lift), breathing cues, common mistakes, and links to the easier and harder progressions. You can open them from the library, any workout step, or any daily quest task (the **?** icon).
 - **Exercise swap**: replace any movement with another that targets the same muscle group and suits your equipment.
 - **Guided session runner**: set tracking, countdowns for timed sets, auto rest timers, and haptics.
 - Reps done in workouts **also count toward today's daily quest**.
@@ -64,8 +69,10 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 ### Nutrition ("Fuel")
 - Personal **calorie, macro and water targets** (Mifflin–St Jeor BMR × activity × goal).
-- **Food log** with 30 built-in foods plus custom entries, each tagged whole / processed / sugary.
-- **Water tracker** and **goal-based meal plan** suggestions.
+- **129 built-in foods** in **11 food groups** (grains, meat, seafood, eggs & dairy, plant protein, vegetables, fruit, nuts & fats, drinks, snacks & sweets, supplements) and **7 categories** (home-cooked, Japanese, Asian, Western, fast food, convenience store, café), plus custom entries.
+- **Food log by time of day**: Breakfast / Lunch / Dinner / Snack, each with its calorie target. Pick servings (×0.5–×2), filter by group, category or "suits this meal", and see a **food-group coverage** check for the day.
+- **Meal plan by time of day**: for each meal, 3 options built from the food database to hit that meal's share of your calories, biased toward your goal (protein-forward for fat loss and muscle, carb-forward for endurance). **Shuffle** for new ideas or **log a whole option** in one tap.
+- **Water tracker**.
 - A live **"impact on tomorrow"** readout. While the day is still in progress, low calories so far aren't counted as under-fuelling.
 
 ### Progress

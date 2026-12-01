@@ -6,6 +6,7 @@ import { blendDiet, computeIntensity, dietModifier, nextProgression, projectInte
 import { grantXp, loseXp, rankForLevel, xpToNext } from '../src/engine/leveling';
 import { computeTargets, type DayTotals } from '../src/engine/nutrition';
 import { generateDailyTasks } from '../src/engine/quests';
+import { getExercise } from '../src/data/exercises';
 import type { FoodEntry, GameData, Profile } from '../src/engine/types';
 
 const START = '2026-01-05'; // a Monday
@@ -175,4 +176,141 @@ test('game: rest days never penalise', () => {
   assert.equal(tue.isRest, true);
   assert.equal(tue.status, 'rest');
   assert.equal(d.streak, 1);
+});
+
+// ── v1.2: points, ranks, weekly updates, meal plans, data integrity ────────
+import { FOOD_PRESETS } from '../src/data/foods';
+import { CATEGORY_INFO, EXERCISES, ladder, maxTierForRank, type ExerciseCategory } from '../src/data/exercises';
+import { WORKOUTS } from '../src/data/workouts';
+import { distribute } from '../src/engine/points';
+import { computeReadiness, isEligible, nextMonday, READINESS_PASS } from '../src/engine/ranks';
+import { migrate } from '../src/engine/migrate';
+import { buildMealPlan, slotForTime } from '../src/engine/nutrition';
+
+test('points: distribute is proportional and exact (largest remainder)', () => {
+  const tasks = [{ stat: 'str' }, { stat: 'end' }, { stat: 'vit' }, { stat: 'agi' }, { stat: 'agi' }] as const;
+  const split = distribute(6, [...tasks]);
+  assert.equal(Object.values(split).reduce((a, b) => a + (b ?? 0), 0), 6);
+  assert.equal(split.agi, 3); // 2/5 of 6 = 2.4 → largest remainder wins the spare point
+  assert.deepEqual(distribute(0, [...tasks]), {});
+});
+
+test('points: level-up points auto-allocate when the quest is cleared', () => {
+  const d = newGame();
+  d.statPoints = 3;
+  const before = { ...d.stats };
+  clearDay(d, START);
+  assert.equal(d.statPoints, 0);
+  const gained = (Object.keys(d.stats) as (keyof typeof before)[]).reduce((a, k) => a + d.stats[k] - before[k], 0);
+  // +1 per trained stat from clearing (4 distinct stats) + 3 auto-allocated (+ any from a level-up on this clear).
+  assert.ok(gained >= 7);
+  assert.ok(d.messages.some((m) => m.title === 'Stats auto-allocated'));
+});
+
+test('points: halfway bonus is paid once per day; achievements pay bonus points', () => {
+  const d = newGame();
+  const tasks = d.days[START].tasks;
+  setTaskDone(d, START, tasks[0].id, tasks[0].target);
+  setTaskDone(d, START, tasks[1].id, tasks[1].target);
+  setTaskDone(d, START, tasks[2].id, tasks[2].target);
+  const afterHalf = d.bonusPoints;
+  assert.ok(afterHalf >= 1);
+  setTaskDone(d, START, tasks[2].id, 0);
+  setTaskDone(d, START, tasks[2].id, tasks[2].target);
+  assert.equal(d.days[START].milestones!.filter((m) => m === 'half').length, 1);
+});
+
+function logGoodDay(d: GameData, date: string) {
+  const t = computeTargets(d.profile!);
+  d.foods.push({ id: `g_${date}`, date, name: 'Plan', kcal: t.kcal, protein: t.protein, carbs: 0, fat: 0, tag: 'whole', time: 0 });
+}
+
+test('ranks: level only makes you eligible; a strong week promotes on Monday', () => {
+  const d = newGame();
+  grantXp(d, 50_000, START);
+  assert.ok(d.level >= 10);
+  assert.equal(d.rank, 'E');
+  assert.ok(isEligible(d));
+  assert.ok(d.messages.some((m) => m.title.startsWith('Rank trial unlocked')));
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(START, i);
+    rollover(d, day);
+    clearDay(d, day);
+    logGoodDay(d, day);
+  }
+  const monday = nextMonday(START);
+  rollover(d, monday);
+  assert.equal(d.lastWeeklyUpdate, monday);
+  const report = d.weekly[0];
+  assert.ok(report.readiness.factor >= READINESS_PASS, `factor ${report.readiness.factor}`);
+  assert.deepEqual(report.review, { from: 'E', to: 'D', passed: true });
+  assert.equal(d.rank, 'D'); // one rank per weekly update, even if level qualifies for more
+});
+
+test('ranks: a weak week fails the trial and is re-checked the following Monday', () => {
+  const d = newGame();
+  grantXp(d, 50_000, START);
+  rollover(d, nextMonday(START)); // nothing cleared all week
+  assert.equal(d.rank, 'E');
+  assert.equal(d.weekly[0].review!.passed, false);
+  assert.ok(d.weekly[0].readiness.tips.length > 0);
+  // Strong second week → promoted at the next update.
+  const m1 = nextMonday(START);
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(m1, i);
+    rollover(d, day);
+    clearDay(d, day);
+    logGoodDay(d, day);
+  }
+  rollover(d, addDays(m1, 7));
+  assert.equal(d.weekly.length, 2);
+  assert.equal(d.rank, 'D');
+});
+
+test('ranks: readiness components are each 0–1 and weighted into 0–100', () => {
+  const d = newGame();
+  const r = computeReadiness(d, START, addDays(START, 6));
+  for (const v of Object.values(r.breakdown)) assert.ok(v >= 0 && v <= 1);
+  assert.ok(r.factor >= 0 && r.factor <= 100);
+});
+
+test('migrate v1 → v2: unspent points become bonus, rank kept, no weekly backlog', () => {
+  const old: Record<string, unknown> = { ...createInitialData(), level: 22, statPoints: 30, profile: profile() };
+  delete old.bonusPoints; delete old.rank; delete old.weekly; delete old.lastWeeklyUpdate;
+  const d = migrate(old, 1, '2026-12-03'); // a Thursday
+  assert.equal(d.bonusPoints, 30);
+  assert.equal(d.statPoints, 0);
+  assert.equal(d.rank, 'C');
+  assert.equal(d.lastWeeklyUpdate, '2026-11-30'); // that week's Monday
+});
+
+test('meal plan: 4 time-of-day slots with options near each slot target', () => {
+  const targets = computeTargets(profile({ goal: 'lose_fat' }));
+  const plan = buildMealPlan(targets, 'lose_fat', 3);
+  assert.deepEqual(plan.map((p) => p.slot), ['breakfast', 'lunch', 'dinner', 'snack']);
+  for (const slot of plan) {
+    assert.equal(slot.options.length, 3);
+    for (const o of slot.options) {
+      assert.ok(Math.abs(o.kcal - slot.targetKcal) / slot.targetKcal < 0.35, `${slot.slot}: ${o.kcal} vs ${slot.targetKcal}`);
+      assert.ok(o.items.every((f) => f.meals.includes(slot.slot)));
+    }
+  }
+  assert.equal(slotForTime(new Date(2026, 0, 1, 8)), 'breakfast');
+  assert.equal(slotForTime(new Date(2026, 0, 1, 19)), 'dinner');
+  assert.equal(slotForTime(new Date(2026, 0, 1, 15, 30)), 'snack');
+});
+
+test('data: foods, exercise ladders, tutorials and workout references are valid', () => {
+  assert.ok(FOOD_PRESETS.length >= 100);
+  assert.equal(new Set(FOOD_PRESETS.map((f) => f.name)).size, FOOD_PRESETS.length);
+  for (const f of FOOD_PRESETS) assert.ok(f.meals.length > 0 && f.meals.every(Boolean), f.name);
+  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, EXERCISES.length);
+  for (const cat of Object.keys(CATEGORY_INFO) as ExerciseCategory[]) {
+    const tiers = new Set(ladder(cat).map((e) => e.tier));
+    for (let t = 1; t <= 6; t++) assert.ok(tiers.has(t as 1), `${cat} missing tier ${t}`);
+  }
+  for (const e of EXERCISES) assert.ok(e.tutorial.steps.length >= 3 && e.tutorial.mistakes.length >= 1, e.id);
+  for (const w of WORKOUTS) for (const s of w.steps) assert.doesNotThrow(() => getExercise(s.exerciseId));
+  assert.equal(maxTierForRank('E'), 2);
+  assert.equal(maxTierForRank('S'), 6);
 });

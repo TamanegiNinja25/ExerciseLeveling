@@ -20,8 +20,11 @@ const BURST_COPY: Record<string, (m: SystemMessage, level: number) => { title: s
 /** Watches for messages that arrive while the app is open (not ones from launch). */
 function useCelebration() {
   const messages = useGame((s) => s.messages);
+  const markRead = useGame((s) => s.markMessagesRead);
   const seen = useRef<string | null>(messages[0]?.id ?? null);
-  const [burst, setBurst] = useState<SystemMessage | null>(null);
+  // Promotions usually happen in the Monday rollover at launch, before this
+  // screen mounts, so an unread rank-up is celebrated on open too.
+  const [burst, setBurst] = useState<SystemMessage | null>(() => messages.find((m) => !m.read && m.kind === 'rank') ?? null);
 
   useEffect(() => {
     const idx = seen.current ? messages.findIndex((m) => m.id === seen.current) : messages.length;
@@ -33,7 +36,11 @@ function useCelebration() {
     if (best) setBurst(best);
   }, [messages]);
 
-  return [burst, () => setBurst(null)] as const;
+  const done = () => {
+    if (burst?.kind === 'rank') markRead(burst.id);
+    setBurst(null);
+  };
+  return [burst, done] as const;
 }
 
 export default function TabLayout() {

@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Icon, Label, Muted, Panel, ProgressBar, RankBadge, Screen, styles, tap } from '@/components/ui';
 import { alternativesFor, formatAmount, getExercise, MUSCLE_LABEL } from '@/data/exercises';
 import { getWorkout, RANK_XP, type WorkoutStep } from '@/data/workouts';
-import { levelForRank } from '@/engine/leveling';
+import { canAttempt, RANK_ORDER } from '@/engine/leveling';
 import { useGame } from '@/store/useGame';
 import { colors, rankColor } from '@/theme';
 
@@ -26,6 +26,7 @@ export default function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const workout = getWorkout(id);
   const level = useGame((s) => s.level);
+  const playerRank = useGame((s) => s.rank);
   const equipment = useGame((s) => s.profile!.equipment);
   const finishWorkout = useGame((s) => s.finishWorkout);
 
@@ -42,7 +43,7 @@ export default function WorkoutScreen() {
   const [restFor, setRestFor] = useState(0);
   const now = useTicker(phase === 'rest' || timedRunning || phase === 'work');
 
-  const locked = workout ? level < levelForRank(workout.rank) : true;
+  const locked = workout ? !canAttempt(playerRank, workout.rank) : true;
   const step = steps[stepIdx];
   const ex = step ? getExercise(step.exerciseId) : null;
   const totalSets = steps.reduce((a, s) => a + s.sets, 0);
@@ -125,7 +126,7 @@ export default function WorkoutScreen() {
             <Text style={{ color: colors.accent, fontWeight: '900' }}>Reward: +{Math.round(RANK_XP[workout.rank] * (1 + level * 0.02))} XP</Text>
           </Panel>
 
-          <Panel title="Exercises" icon="format-list-numbered" right={<Muted style={{ fontSize: 12 }}>Tap ⇄ to swap</Muted>}>
+          <Panel title="Exercises" icon="format-list-numbered" right={<Muted style={{ fontSize: 12 }}>? how-to · ⇄ swap</Muted>}>
             {steps.map((s, i) => {
               const e = getExercise(s.exerciseId);
               const alts = alternativesFor(s.exerciseId, equipment);
@@ -138,6 +139,9 @@ export default function WorkoutScreen() {
                         {s.sets} × {formatAmount(s.amount, e.unit)}{s.restSec ? ` · rest ${s.restSec}s` : ''}
                       </Muted>
                     </View>
+                    <Pressable hitSlop={8} onPress={() => router.push(`/exercise/${e.id}`)} style={{ padding: 6 }} accessibilityLabel={`How to do ${e.name}`}>
+                      <Icon name="help-circle-outline" color={colors.info} />
+                    </Pressable>
                     {alts.length > 0 && (
                       <Pressable hitSlop={8} onPress={() => setSwapOpen(swapOpen === i ? null : i)} style={{ padding: 6 }}>
                         <Icon name="swap-horizontal" color={colors.primary} />
@@ -168,8 +172,8 @@ export default function WorkoutScreen() {
 
           {locked ? (
             <Panel tone="danger">
-              <Text style={{ color: colors.danger, fontWeight: '900' }}>Locked: requires level {levelForRank(workout.rank)}</Text>
-              <Muted>Clear daily quests to level up and unlock {workout.rank}-rank trials.</Muted>
+              <Text style={{ color: colors.danger, fontWeight: '900' }}>Locked: requires {RANK_ORDER[RANK_ORDER.indexOf(workout.rank) - 1]}-Rank</Text>
+              <Muted>Level up, then pass the Monday weekly update's rank trial to unlock {workout.rank}-rank workouts.</Muted>
             </Panel>
           ) : (
             <Button label="Start workout" icon="play" variant="accent" onPress={begin} />

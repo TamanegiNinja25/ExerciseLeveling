@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatAmount, getExercise } from '../data/exercises';
@@ -27,7 +28,12 @@ export function TaskRow({ task, onChange, locked, penalty }: {
         <View style={[styles.row, { gap: 8, flex: 1 }]}>
           <Icon name={done ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'} color={tint} size={22} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{task.label}</Text>
+            <View style={[styles.row, { gap: 6 }]}>
+              <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{task.label}</Text>
+              <Pressable hitSlop={10} onPress={() => router.push(`/exercise/${task.exerciseId}`)} accessibilityLabel={`How to do ${ex.name}`}>
+                <Icon name="help-circle-outline" size={16} color={colors.info} />
+              </Pressable>
+            </View>
             {!done && <Muted style={{ fontSize: 12 }}>{ex.cue}</Muted>}
           </View>
         </View>

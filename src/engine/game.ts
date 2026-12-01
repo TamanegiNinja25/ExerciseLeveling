@@ -8,6 +8,8 @@ import { checkAchievements } from './achievements';
 import { addDays, diffDays, weekday } from './dates';
 import { computeIntensity, nextProgression } from './intensity';
 import { grantXp, loseXp, pushMessage, questReward, xpToNext } from './leveling';
+import { allocateBonus, autoAllocate, grantBonus, milestone } from './points';
+import { runWeeklyUpdates } from './ranks';
 import { totalsFor } from './nutrition';
 import { allDone, generateDailyTasks, generatePenaltyTasks, taskCompletion } from './quests';
 import type { DateKey, DayRecord, GameData, Profile, StatKey } from './types';
@@ -24,6 +26,10 @@ export function createInitialData(): GameData {
     xp: 0,
     totalXp: 0,
     statPoints: 0,
+    bonusPoints: 0,
+    rank: 'E',
+    weekly: [],
+    lastWeeklyUpdate: null,
     stats: { str: 5, agi: 5, end: 5, vit: 5, foc: 5 },
     streak: 0,
     bestStreak: 0,
@@ -142,6 +148,7 @@ export function rollover(d: GameData, today: DateKey): void {
     d.lastEvaluated = k;
     k = addDays(k, 1);
   }
+  runWeeklyUpdates(d, today);
   ensureDay(d, today);
   checkAchievements(d, today);
 }
@@ -161,11 +168,13 @@ function claimIfComplete(d: GameData, rec: DayRecord): void {
       d.bestStreak = Math.max(d.bestStreak, d.streak);
       const stats = new Set(rec.tasks.map((t) => t.stat));
       stats.forEach((s) => (d.stats[s] += 1));
-      if (d.streak % 7 === 0) d.stats.foc += 1;
       grantXp(d, xp, rec.date);
       rec.xpDelta += xp;
       pushMessage(d, rec.date, 'clear', 'DAILY QUEST CLEARED',
         `+${xp} XP at ${rec.intensity.total.toFixed(2)}× intensity. Streak: ${d.streak} day${d.streak === 1 ? '' : 's'}.`);
+      // Finishing the quest line spends any pending level-up points automatically.
+      autoAllocate(d, rec.tasks, rec.date);
+      if (d.streak % 7 === 0) grantBonus(d, 2, `${d.streak}-day streak!`, rec.date);
     }
   }
   if (rec.penaltyTasks.length > 0 && !rec.penaltyCleared && allDone(rec.penaltyTasks)) {
@@ -174,6 +183,7 @@ function claimIfComplete(d: GameData, rec: DayRecord): void {
     rec.xpDelta += 30;
     d.stats.vit += 1;
     pushMessage(d, rec.date, 'quest', 'Penalty quest cleared', 'You faced the penalty and survived. +30 XP, +1 VIT.');
+    grantBonus(d, 1, 'Penalty quest cleared.', rec.date);
   }
 }
 
@@ -186,6 +196,7 @@ export function setTaskDone(d: GameData, date: DateKey, taskId: string, done: nu
   const next = Math.max(0, Math.round(done * 10) / 10);
   d.lifetime[task.exerciseId] = Math.max(0, (d.lifetime[task.exerciseId] ?? 0) + (next - task.done));
   task.done = next;
+  if (!rec.isRest && taskCompletion(rec.tasks) >= 0.5) milestone(d, rec, 'half', 1, "Halfway through today's quest.");
   claimIfComplete(d, rec);
   checkAchievements(d, date);
 }
@@ -217,13 +228,13 @@ export function completeWorkout(
     d.lifetime[exId] = (d.lifetime[exId] ?? 0) + amount;
   }
   pushMessage(d, date, 'quest', `${w.rank}-Rank workout complete`, `“${w.name}” finished. +${xp} XP.`);
+  milestone(d, rec, 'workout', w.rank === 'A' || w.rank === 'S' ? 2 : 1, `${w.rank}-Rank workout completed.`);
+  if (!rec.isRest && taskCompletion(rec.tasks) >= 0.5) milestone(d, rec, 'half', 1, "Halfway through today's quest.");
   claimIfComplete(d, rec);
   checkAchievements(d, date);
   return xp;
 }
 
 export function allocateStat(d: GameData, stat: StatKey): void {
-  if (d.statPoints <= 0) return;
-  d.statPoints -= 1;
-  d.stats[stat] += 1;
+  allocateBonus(d, stat);
 }

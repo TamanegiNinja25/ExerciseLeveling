@@ -10,6 +10,11 @@ export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
 export type Unit = 'reps' | 'sec' | 'km' | 'min';
 export type DayStatus = 'pending' | 'cleared' | 'partial' | 'missed' | 'rest';
 export type FoodTag = 'whole' | 'processed' | 'sugary';
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type FoodGroup =
+  | 'grains' | 'meat' | 'seafood' | 'dairy_eggs' | 'plant_protein' | 'vegetables'
+  | 'fruit' | 'nuts_fats' | 'drinks' | 'snacks_sweets' | 'supplements';
+export type Cuisine = 'home' | 'japanese' | 'asian' | 'western' | 'fast_food' | 'convenience' | 'cafe';
 
 export interface Profile {
   name: string;
@@ -67,6 +72,8 @@ export interface DayRecord {
   xpDelta: number;
   workouts: string[];
   evaluated: boolean;
+  /** Bonus-point milestones already paid out for this day (e.g. 'half'). */
+  milestones?: string[];
 }
 
 export interface FoodEntry {
@@ -79,6 +86,9 @@ export interface FoodEntry {
   fat: number;
   tag: FoodTag;
   time: number;
+  /** Optional on entries logged before v1.2. */
+  meal?: MealSlot;
+  group?: FoodGroup;
 }
 
 export interface WeightEntry {
@@ -102,7 +112,7 @@ export interface WorkoutSession {
   xp: number;
 }
 
-export type MessageKind = 'levelup' | 'penalty' | 'quest' | 'clear' | 'achievement' | 'info' | 'rank';
+export type MessageKind = 'levelup' | 'penalty' | 'quest' | 'clear' | 'achievement' | 'info' | 'rank' | 'weekly' | 'points';
 
 export interface SystemMessage {
   id: string;
@@ -132,7 +142,15 @@ export interface GameData {
   level: number;
   xp: number;
   totalXp: number;
+  /** Level-up points waiting to be auto-allocated on the next quest clear. */
   statPoints: number;
+  /** Points earned through progress milestones; assigned by the player. */
+  bonusPoints: number;
+  /** Current rank. Level only makes you eligible; the weekly update promotes. */
+  rank: Rank;
+  weekly: WeeklyReport[];
+  /** Monday of the most recent weekly update that has been generated. */
+  lastWeeklyUpdate: DateKey | null;
   stats: Stats;
   streak: number;
   bestStreak: number;
@@ -152,4 +170,37 @@ export interface GameData {
   settings: Settings;
   /** Lifetime reps / distance per exercise id. */
   lifetime: Record<string, number>;
+}
+
+export interface ReadinessBreakdown {
+  /** Each component is 0–1. */
+  consistency: number;
+  completion: number;
+  load: number;
+  nutrition: number;
+  recovery: number;
+}
+
+export interface Readiness {
+  /** 0–100 "level-up factor": can the body handle the next rank? */
+  factor: number;
+  breakdown: ReadinessBreakdown;
+  tips: string[];
+  trainingDays: number;
+}
+
+export interface WeeklyReport {
+  id: string;
+  /** Monday the update ran. It covers the 7 days before it. */
+  date: DateKey;
+  from: DateKey;
+  to: DateKey;
+  cleared: number;
+  partial: number;
+  missed: number;
+  rest: number;
+  avgIntensity: number;
+  netXp: number;
+  readiness: Readiness;
+  review: { from: Rank; to: Rank; passed: boolean } | null;
 }

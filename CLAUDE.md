@@ -30,8 +30,9 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 4. **Day lifecycle:** `ensureDay` fixes a day's intensity and tasks when the day is first created. `closeDay` finalises a past day (partial XP, misses, XP loss, streak, progression). `rollover(today)` runs on launch, on foreground, and at midnight, and back-fills up to 60 unopened days.
 5. **Intensity formula:** `clamp(base × (1 + diet) + penalty, 0.5, 3.0)`. Tunables are the exported constants at the top of `engine/intensity.ts` and `engine/game.ts`. If you change them, update the README table and the tests.
 6. The **first day (`grace`)** never penalises and ignores the diet modifier.
-7. **Persisted state shape** is `GameData` (`engine/types.ts`) under the storage key `exercise-leveling/v1`. If you change the shape incompatibly, bump `version` in the persist options and add a `migrate` function.
+7. **Persisted state shape** is `GameData` (`engine/types.ts`) under the storage key `exercise-leveling/v1`. If you change the shape incompatibly, bump `STORE_VERSION` and extend `migrate()` in `engine/migrate.ts` (covered by tests).
 8. Native config goes in `app.json` and config plugins. Never commit `android/` or `ios/` (CNG).
+10. **Rank is stored state.** Never derive the player's rank from level in UI code; use `g.rank`. `rankForLevel()` means "eligible for".
 9. Content must stay original: no names, characters, art or text from existing franchises.
 
 ## Release checklist
@@ -42,6 +43,13 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 4. Commit, then `git tag vX.Y.Z && git push origin main --tags`.
 
 ## Changelog
+
+### v1.2.0 (2026-12-01)
+- **Rank trials & weekly updates** (`engine/ranks.ts`): `GameData.rank` is now stored. `rankForLevel()` only gives *eligibility*. `runWeeklyUpdates()` (called in `rollover`) runs every Monday, computes `computeReadiness()` over the previous 7 days (weights in `READINESS_WEIGHTS`, pass at `READINESS_PASS = 70`), promotes at most one rank, and stores a `WeeklyReport`. Failed trials are re-checked the next Monday. New `/weekly` screen, plus a trial panel on Status. Unread rank-ups trigger the flame burst on launch.
+- **Points** (`engine/points.ts`): `statPoints` (from levels) are auto-allocated on quest clear via `distribute()` (largest remainder, by the stats the quest trained). The new `bonusPoints` come from milestones (`milestone()` stores once-per-day keys in `DayRecord.milestones`), achievements, streaks and promotions, and are spent with `allocateBonus`.
+- **Food**: `data/foods.ts` has 129 foods with `group`, `cuisine` and `meals`. `FoodEntry` gains optional `meal` and `group`. `engine/nutrition.ts` adds `MEAL_SLOTS`, `slotShare`, `slotForTime` and `buildMealPlan()`, which scores combinations against each slot's calorie share and the goal. The Fuel tab is rewritten (log grouped by meal, group/category filters, servings, food-group coverage, one-tap log of a meal option).
+- **Training**: every exercise has `category`, `tier` (1–6) and a `tutorial` (steps, mistakes, breathing, tempo). Push/pull/core/legs/cardio/mobility ladders cover all 6 tiers (60 exercises). `maxTierForRank()` gates levels by rank, and workouts lock via `canAttempt()` (up to rank + 1). New `/exercise/[id]` tutorial screen with an animated `TempoGuide`; the Train tab has a Workouts | Exercise levels switch.
+- **Persistence v2** (`engine/migrate.ts`): unspent v1 stat points become bonus points, the rank is kept, and weekly updates start from the current week (no backlog).
 
 ### v1.1.0 (2026-11-24)
 - **Diet smoothing:** `blendDiet()` in `engine/intensity.ts` takes a 50/30/20 weighted average of the last 3 days' diet modifiers (newest first), renormalised when there's less history. Only the newest day uses the in-progress rule. The day report explains the blend. Tests cover the weights and a feast spreading +15% → +9% → +6%.

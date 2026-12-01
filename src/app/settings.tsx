@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Avatar, Button, Chip, Icon, Label, Muted, Panel, Screen, Stepper, styles } from '@/components/ui';
 import { WEEKDAY_SHORT } from '@/engine/dates';
-import { rankForLevel } from '@/engine/leveling';
 import { GOAL_LABEL } from '@/engine/nutrition';
 import type { Activity, Equipment, FitnessLevel, Goal } from '@/engine/types';
 import { useGame } from '@/store/useGame';
@@ -39,7 +38,7 @@ export default function Settings() {
   const p = g.profile!;
   const [name, setName] = useState(p.name);
   const [confirmReset, setConfirmReset] = useState(false);
-  const rank = rankForLevel(g.level);
+  const rank = g.rank;
 
   return (
     <Screen edges={['bottom']}>

@@ -85,6 +85,8 @@ export default function RootLayout() {
         <Stack.Screen name="achievements" options={{ title: 'Achievements & Titles' }} />
         <Stack.Screen name="settings" options={{ title: 'Profile & Settings' }} />
         <Stack.Screen name="messages" options={{ title: 'System Log' }} />
+        <Stack.Screen name="exercise/[id]" options={{ title: 'Tutorial' }} />
+        <Stack.Screen name="weekly" options={{ title: 'Weekly Updates' }} />
       </Stack>
     </ThemeProvider>
   );

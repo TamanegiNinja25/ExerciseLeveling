@@ -26,9 +26,9 @@ export function rankIndex(r: Rank): number {
   return RANK_ORDER.indexOf(r);
 }
 
-/** Minimum level required to attempt a workout of the given rank. */
-export function levelForRank(r: Rank): number {
-  return { E: 1, D: 1, C: 10, B: 20, A: 35, S: 50 }[r];
+/** Workouts up to one rank above your own can be attempted. */
+export function canAttempt(playerRank: Rank, workoutRank: Rank): boolean {
+  return rankIndex(workoutRank) <= rankIndex(playerRank) + 1;
 }
 
 export const STAT_LABELS: Record<StatKey, { name: string; short: string; desc: string }> = {
@@ -72,8 +72,10 @@ export function grantXp(d: GameData, amount: number, date: string): number {
     pushMessage(d, date, 'levelup', `LEVEL UP → ${d.level}`,
       `You gained ${gained} level${gained > 1 ? 's' : ''} and ${gained * STAT_POINTS_PER_LEVEL} stat points.`);
     const after = rankForLevel(d.level);
-    if (after !== before) {
-      pushMessage(d, date, 'rank', `RANK UP: ${after}-Rank`, `Your rank has risen from ${before} to ${after}. New trials are unlocked.`);
+    // Levels only make you eligible; the Monday weekly update decides promotion.
+    if (after !== before && rankIndex(after) > rankIndex(d.rank)) {
+      pushMessage(d, date, 'weekly', `Rank trial unlocked: ${RANK_ORDER[rankIndex(d.rank) + 1]}-Rank`,
+        `You reached level ${d.level}. At the next weekly update (Monday), your level-up factor decides whether your body is ready. Score 70+ to be promoted.`);
     }
   }
   return gained;

@@ -14,6 +14,8 @@ const KIND: Record<MessageKind, { icon: string; color: string }> = {
   clear: { icon: 'check-decagram', color: colors.success },
   achievement: { icon: 'trophy', color: colors.accent },
   info: { icon: 'information', color: colors.info },
+  weekly: { icon: 'calendar-week', color: colors.info },
+  points: { icon: 'star-plus', color: colors.accent },
 };
 
 export default function Messages() {

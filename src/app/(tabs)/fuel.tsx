@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Chip, Empty, Icon, Label, Muted, Panel, ProgressBar, Screen, styles, tap } from '@/components/ui';
-import { FOOD_PRESETS, TAG_LABEL, type FoodPreset } from '@/data/foods';
-import { todayKey } from '@/engine/dates';
+import { Button, Chip, Icon, Label, Muted, Panel, ProgressBar, Screen, styles, tap } from '@/components/ui';
+import { CUISINE_LABEL, FOOD_PRESETS, GROUP_INFO, TAG_LABEL, type FoodPreset } from '@/data/foods';
+import { diffDays, todayKey } from '@/engine/dates';
 import { dietModifier } from '@/engine/intensity';
-import { computeTargets, GOAL_LABEL, mealPlan, totalsFor } from '@/engine/nutrition';
-import type { FoodTag } from '@/engine/types';
+import { buildMealPlan, computeTargets, GOAL_LABEL, MEAL_SLOTS, slotForTime, slotShare, totalsFor } from '@/engine/nutrition';
+import type { Cuisine, FoodEntry, FoodGroup, FoodTag, MealSlot } from '@/engine/types';
 import { useGame } from '@/store/useGame';
 import { colors } from '@/theme';
 
 const TAG_COLOR: Record<FoodTag, string> = { whole: colors.success, processed: colors.accent, sugary: colors.danger };
+const SERVINGS = [0.5, 1, 1.5, 2];
+const slotLabel = (s: MealSlot) => MEAL_SLOTS.find((m) => m.slot === s)!.label;
 
 function MacroBar({ label, value, target, unit, color }: { label: string; value: number; target: number; unit: string; color: string }) {
   return (
@@ -22,65 +24,146 @@ function MacroBar({ label, value, target, unit, color }: { label: string; value:
   );
 }
 
-function AddFoodModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+const entrySlot = (f: FoodEntry): MealSlot => f.meal ?? slotForTime(new Date(f.time));
+
+function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; initialSlot: MealSlot; onClose: () => void }) {
   const addFood = useGame((s) => s.addFood);
+  const [slot, setSlot] = useState<MealSlot>(initialSlot);
+  const [servings, setServings] = useState(1);
   const [q, setQ] = useState('');
-  const [custom, setCustom] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '', tag: 'whole' as FoodTag });
-  const results = useMemo(() => FOOD_PRESETS.filter((f) => f.name.toLowerCase().includes(q.toLowerCase())), [q]);
+  const [group, setGroup] = useState<FoodGroup | null>(null);
+  const [cuisine, setCuisine] = useState<Cuisine | null>(null);
+  const [mealOnly, setMealOnly] = useState(false);
+  const [showCustom, setShowCustom] = useState(false);
+  const [custom, setCustom] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '', tag: 'whole' as FoodTag, group: 'grains' as FoodGroup });
+
+  // Reset the slot each time the sheet opens from a different section.
+  const [openedWith, setOpenedWith] = useState(initialSlot);
+  if (visible && openedWith !== initialSlot) {
+    setOpenedWith(initialSlot);
+    setSlot(initialSlot);
+  }
+
+  const results = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return FOOD_PRESETS.filter(
+      (f) =>
+        (!needle || f.name.toLowerCase().includes(needle)) &&
+        (!group || f.group === group) &&
+        (!cuisine || f.cuisine === cuisine) &&
+        (!mealOnly || f.meals.includes(slot)),
+    );
+  }, [q, group, cuisine, mealOnly, slot]);
 
   const addPreset = (f: FoodPreset) => {
     tap('success');
-    addFood(f);
+    const k = servings;
+    addFood({
+      name: k === 1 ? f.name : `${f.name} ×${k}`,
+      kcal: Math.round(f.kcal * k),
+      protein: Math.round(f.protein * k),
+      carbs: Math.round(f.carbs * k),
+      fat: Math.round(f.fat * k),
+      tag: f.tag,
+      group: f.group,
+      meal: slot,
+    });
     onClose();
   };
+
+  const n = (s: string) => Math.max(0, Number(s.replace(',', '.')) || 0);
   const addCustom = () => {
-    const n = (s: string) => Math.max(0, Number(s.replace(',', '.')) || 0);
     if (!custom.name.trim() || !n(custom.kcal)) return;
-    addFood({ name: custom.name.trim(), kcal: n(custom.kcal), protein: n(custom.protein), carbs: n(custom.carbs), fat: n(custom.fat), tag: custom.tag });
-    setCustom({ name: '', kcal: '', protein: '', carbs: '', fat: '', tag: 'whole' });
+    addFood({ name: custom.name.trim(), kcal: n(custom.kcal), protein: n(custom.protein), carbs: n(custom.carbs), fat: n(custom.fat), tag: custom.tag, group: custom.group, meal: slot });
+    setCustom({ ...custom, name: '', kcal: '', protein: '', carbs: '', fat: '' });
     onClose();
   };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View style={[styles.between, { padding: 16 }]}>
+        <View style={[styles.between, { padding: 16, paddingBottom: 8 }]}>
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '900' }}>Log food</Text>
           <Pressable onPress={onClose} hitSlop={10}><Icon name="close" size={26} /></Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }} keyboardShouldPersistTaps="handled">
-          <Panel title="Custom entry" icon="pencil">
-            <TextInput style={styles.input} placeholder="Food name" placeholderTextColor={colors.faint} value={custom.name} onChangeText={(t) => setCustom({ ...custom, name: t })} />
-            <View style={[styles.row, { gap: 8 }]}>
-              {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
-                <TextInput
-                  key={k}
-                  style={[styles.input, { flex: 1, paddingHorizontal: 8 }]}
-                  placeholder={k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()} g`}
-                  placeholderTextColor={colors.faint}
-                  keyboardType="decimal-pad"
-                  value={custom[k]}
-                  onChangeText={(t) => setCustom({ ...custom, [k]: t })}
-                />
+        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 10 }} keyboardShouldPersistTaps="handled" stickyHeaderIndices={[0]}>
+          <View style={{ backgroundColor: colors.bg, gap: 8, paddingBottom: 6 }}>
+            <Label>Meal</Label>
+            <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
+              {MEAL_SLOTS.map((m) => (
+                <Chip key={m.slot} label={m.label} icon={m.icon} active={slot === m.slot} onPress={() => setSlot(m.slot)} />
               ))}
             </View>
             <View style={[styles.row, { gap: 6 }]}>
-              {(Object.keys(TAG_LABEL) as FoodTag[]).map((t) => (
-                <Chip key={t} label={TAG_LABEL[t]} active={custom.tag === t} color={TAG_COLOR[t]} onPress={() => setCustom({ ...custom, tag: t })} />
+              <Label>Servings</Label>
+              {SERVINGS.map((s) => (
+                <Chip key={s} label={`×${s}`} active={servings === s} color={colors.accent} onPress={() => setServings(s)} />
               ))}
             </View>
-            <Button label="Add custom food" icon="plus" disabled={!custom.name.trim() || !Number(custom.kcal)} onPress={addCustom} />
-          </Panel>
+            <TextInput style={styles.input} placeholder={`Search ${FOOD_PRESETS.length} foods…`} placeholderTextColor={colors.faint} value={q} onChangeText={setQ} />
+          </View>
 
-          <TextInput style={styles.input} placeholder="Search common foods…" placeholderTextColor={colors.faint} value={q} onChangeText={setQ} />
+          <Label>Food group</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <Chip label="All" active={!group} onPress={() => setGroup(null)} />
+            {(Object.keys(GROUP_INFO) as FoodGroup[]).map((g) => (
+              <Chip key={g} label={GROUP_INFO[g].label} icon={GROUP_INFO[g].icon} active={group === g} onPress={() => setGroup(group === g ? null : g)} />
+            ))}
+          </ScrollView>
+          <Label>Category</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <Chip label="All" active={!cuisine} onPress={() => setCuisine(null)} />
+            {(Object.keys(CUISINE_LABEL) as Cuisine[]).map((c) => (
+              <Chip key={c} label={CUISINE_LABEL[c]} active={cuisine === c} color={colors.info} onPress={() => setCuisine(cuisine === c ? null : c)} />
+            ))}
+          </ScrollView>
+          <View style={[styles.row, { gap: 6 }]}>
+            <Chip label={`Suits ${slotLabel(slot).toLowerCase()}`} icon="filter" active={mealOnly} color={colors.accent} onPress={() => setMealOnly(!mealOnly)} />
+            <Chip label="Custom food" icon="pencil" active={showCustom} onPress={() => setShowCustom(!showCustom)} />
+          </View>
+
+          {showCustom && (
+            <Panel title="Custom entry" icon="pencil">
+              <TextInput style={styles.input} placeholder="Food name" placeholderTextColor={colors.faint} value={custom.name} onChangeText={(t) => setCustom({ ...custom, name: t })} />
+              <View style={[styles.row, { gap: 8 }]}>
+                {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
+                  <TextInput
+                    key={k}
+                    style={[styles.input, { flex: 1, paddingHorizontal: 8 }]}
+                    placeholder={k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()} g`}
+                    placeholderTextColor={colors.faint}
+                    keyboardType="decimal-pad"
+                    value={custom[k]}
+                    onChangeText={(t) => setCustom({ ...custom, [k]: t })}
+                  />
+                ))}
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {(Object.keys(GROUP_INFO) as FoodGroup[]).map((g) => (
+                  <Chip key={g} label={GROUP_INFO[g].label} active={custom.group === g} onPress={() => setCustom({ ...custom, group: g })} />
+                ))}
+              </ScrollView>
+              <View style={[styles.row, { gap: 6 }]}>
+                {(Object.keys(TAG_LABEL) as FoodTag[]).map((t) => (
+                  <Chip key={t} label={TAG_LABEL[t]} active={custom.tag === t} color={TAG_COLOR[t]} onPress={() => setCustom({ ...custom, tag: t })} />
+                ))}
+              </View>
+              <Button label={`Add to ${slotLabel(slot)}`} icon="plus" disabled={!custom.name.trim() || !n(custom.kcal)} onPress={addCustom} />
+            </Panel>
+          )}
+
+          <Muted style={{ fontSize: 12 }}>{results.length} foods · tap to add to {slotLabel(slot)}{servings !== 1 ? ` (×${servings})` : ''}</Muted>
           {results.map((f) => (
             <Pressable key={f.name} onPress={() => addPreset(f)}>
-              <View style={[styles.between, { backgroundColor: colors.panel, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12 }]}>
+              <View style={[styles.row, { gap: 10, backgroundColor: colors.panel, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12 }]}>
+                <Icon name={GROUP_INFO[f.group].icon} size={20} color={TAG_COLOR[f.tag]} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '800' }}>{f.name}</Text>
-                  <Muted style={{ fontSize: 12 }}>P {f.protein}g · C {f.carbs}g · F {f.fat}g · <Text style={{ color: TAG_COLOR[f.tag] }}>{TAG_LABEL[f.tag]}</Text></Muted>
+                  <Muted style={{ fontSize: 12 }}>
+                    P {f.protein}g · C {f.carbs}g · F {f.fat}g · {CUISINE_LABEL[f.cuisine]} · <Text style={{ color: TAG_COLOR[f.tag] }}>{TAG_LABEL[f.tag]}</Text>
+                  </Muted>
                 </View>
-                <Text style={{ color: colors.accent, fontWeight: '900' }}>{f.kcal} kcal</Text>
+                <Text style={{ color: colors.accent, fontWeight: '900' }}>{Math.round(f.kcal * servings)}</Text>
               </View>
             </Pressable>
           ))}
@@ -97,29 +180,48 @@ export default function Fuel() {
   const targets = computeTargets(profile);
   const t = totalsFor(g.foods, date);
   const water = g.water[date] ?? 0;
-  const entries = g.foods.filter((f) => f.date === date).sort((a, b) => b.time - a.time);
+  const entries = g.foods.filter((f) => f.date === date).sort((a, b) => a.time - b.time);
   const impact = dietModifier(t, targets, profile.goal, true);
-  const [open, setOpen] = useState(false);
+  const [modalSlot, setModalSlot] = useState<MealSlot | null>(null);
+  const [planSlot, setPlanSlot] = useState<MealSlot>(slotForTime());
+  const [shuffle, setShuffle] = useState(0);
   const remaining = targets.kcal - t.kcal;
+
+  const daySeed = diffDays(profile.createdAt, date);
+  const plan = useMemo(() => buildMealPlan(targets, profile.goal, daySeed + shuffle), [targets.kcal, profile.goal, daySeed, shuffle]);
+  const planForSlot = plan.find((p) => p.slot === planSlot)!;
+  const groupsToday = new Set(entries.map((f) => f.group).filter(Boolean));
 
   return (
     <Screen>
       <View>
         <Text style={{ color: colors.text, fontSize: 24, fontWeight: '900' }}>Fuel</Text>
-        <Muted>What you eat today sets tomorrow's training intensity.</Muted>
+        <Muted>What you eat today sets tomorrow's training intensity and your rank-trial nutrition score.</Muted>
       </View>
 
       <Panel title="Today" icon="fire" right={<Text style={{ color: remaining >= 0 ? colors.success : colors.danger, fontWeight: '900' }}>{remaining >= 0 ? `${remaining} kcal left` : `${-remaining} kcal over`}</Text>}>
-        <View style={styles.between}>
-          <Text style={{ color: colors.text, fontSize: 34, fontWeight: '900' }}>{t.kcal}<Text style={{ color: colors.muted, fontSize: 16 }}> / {targets.kcal} kcal</Text></Text>
-        </View>
+        <Text style={{ color: colors.text, fontSize: 34, fontWeight: '900' }}>{t.kcal}<Text style={{ color: colors.muted, fontSize: 16 }}> / {targets.kcal} kcal</Text></Text>
         <ProgressBar value={t.kcal / targets.kcal} color={t.kcal > targets.kcal * 1.15 ? colors.danger : colors.accent} height={10} />
         <View style={[styles.row, { gap: 12 }]}>
           <MacroBar label="Protein" value={t.protein} target={targets.protein} unit="g" color={colors.success} />
           <MacroBar label="Carbs" value={t.carbs} target={targets.carbs} unit="g" color={colors.info} />
           <MacroBar label="Fat" value={t.fat} target={targets.fat} unit="g" color={colors.primary} />
         </View>
-        <Button label="Log food" icon="plus" onPress={() => setOpen(true)} />
+        <Button label={`Log ${slotLabel(slotForTime()).toLowerCase()}`} icon="plus" onPress={() => setModalSlot(slotForTime())} />
+      </Panel>
+
+      <Panel title="Food groups today" icon="shape" right={<Text style={{ color: colors.muted, fontWeight: '800', fontSize: 12 }}>{groupsToday.size}/{Object.keys(GROUP_INFO).length - 2} core</Text>}>
+        <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
+          {(Object.keys(GROUP_INFO) as FoodGroup[]).filter((k) => k !== 'drinks' && k !== 'supplements').map((k) => {
+            const on = groupsToday.has(k);
+            return (
+              <View key={k} style={[styles.row, { gap: 4, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: on ? colors.successSoft : colors.panelHi }]}>
+                <Icon name={GROUP_INFO[k].icon} size={14} color={on ? colors.success : colors.faint} />
+                <Text style={{ color: on ? colors.success : colors.faint, fontSize: 11, fontWeight: '800' }}>{GROUP_INFO[k].label}</Text>
+              </View>
+            );
+          })}
+        </View>
       </Panel>
 
       <Panel title="Impact on tomorrow" icon="speedometer" tone={impact.value > 0.1 ? 'danger' : impact.value < 0 ? 'accent' : 'success'}
@@ -127,6 +229,44 @@ export default function Fuel() {
         {impact.reasons.map((r) => (
           <Muted key={r} style={{ fontSize: 13 }}>• {r}</Muted>
         ))}
+      </Panel>
+
+      <Panel title="Food log" icon="notebook">
+        {MEAL_SLOTS.map((m) => {
+          const items = entries.filter((f) => entrySlot(f) === m.slot);
+          const kcal = items.reduce((a, f) => a + f.kcal, 0);
+          const slotTarget = Math.round(targets.kcal * slotShare(profile.goal, m.slot));
+          return (
+            <View key={m.slot} style={{ gap: 6, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <View style={styles.between}>
+                <View style={[styles.row, { gap: 6 }]}>
+                  <Icon name={m.icon} size={18} color={colors.accent} />
+                  <Text style={{ color: colors.text, fontWeight: '900' }}>{m.label}</Text>
+                  <Text style={{ color: colors.faint, fontSize: 11 }}>{m.window}</Text>
+                </View>
+                <Pressable hitSlop={8} onPress={() => setModalSlot(m.slot)} style={[styles.row, { gap: 2 }]}>
+                  <Text style={{ color: kcal > slotTarget * 1.2 ? colors.danger : colors.muted, fontWeight: '800', fontSize: 12 }}>{kcal}/{slotTarget}</Text>
+                  <Icon name="plus-circle" size={20} color={colors.primary} />
+                </Pressable>
+              </View>
+              {items.length === 0 ? (
+                <Text style={{ color: colors.faint, fontSize: 12 }}>Nothing logged.</Text>
+              ) : (
+                items.map((f) => (
+                  <View key={f.id} style={[styles.row, { gap: 8, paddingLeft: 4 }]}>
+                    <Icon name={f.group ? GROUP_INFO[f.group].icon : 'food'} size={16} color={TAG_COLOR[f.tag]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontWeight: '700' }}>{f.name}</Text>
+                      <Muted style={{ fontSize: 11 }}>P {f.protein}g · C {f.carbs}g · F {f.fat}g</Muted>
+                    </View>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>{f.kcal}</Text>
+                    <Pressable hitSlop={8} onPress={() => g.removeFood(f.id)}><Icon name="trash-can-outline" size={18} color={colors.muted} /></Pressable>
+                  </View>
+                ))
+              )}
+            </View>
+          );
+        })}
       </Panel>
 
       <Panel title="Water" icon="water" right={<Text style={{ color: colors.info, fontWeight: '900' }}>{(water / 1000).toFixed(2)} / {(targets.waterMl / 1000).toFixed(1)} L</Text>}>
@@ -138,39 +278,48 @@ export default function Fuel() {
         </View>
       </Panel>
 
-      <Panel title="Food log" icon="notebook">
-        {entries.length === 0 ? (
-          <Empty icon="silverware-fork-knife" text="Nothing logged yet today." />
-        ) : (
-          entries.map((f) => (
-            <View key={f.id} style={[styles.between, { paddingVertical: 4 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{f.name}</Text>
-                <Muted style={{ fontSize: 12 }}>
-                  {new Date(f.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · P {f.protein}g · <Text style={{ color: TAG_COLOR[f.tag] }}>{TAG_LABEL[f.tag]}</Text>
-                </Muted>
-              </View>
-              <Text style={{ color: colors.text, fontWeight: '800', marginRight: 10 }}>{f.kcal}</Text>
-              <Pressable hitSlop={8} onPress={() => g.removeFood(f.id)}><Icon name="trash-can-outline" size={18} color={colors.muted} /></Pressable>
-            </View>
-          ))
-        )}
-      </Panel>
-
-      <Panel title={`Meal plan · ${GOAL_LABEL[profile.goal]}`} icon="silverware-variant">
-        <Muted style={{ fontSize: 12 }}>BMR {targets.bmr} · TDEE {targets.tdee} · target {targets.kcal} kcal</Muted>
-        {mealPlan(profile.goal).map((m) => (
-          <View key={m.meal} style={{ gap: 2, paddingVertical: 4 }}>
+      <Panel
+        title={`Meal plan · ${GOAL_LABEL[profile.goal]}`}
+        icon="silverware-variant"
+        right={<Pressable hitSlop={8} onPress={() => setShuffle(shuffle + 1)} style={[styles.row, { gap: 4 }]}><Icon name="shuffle-variant" size={16} color={colors.primary} /><Text style={{ color: colors.primary, fontWeight: '800', fontSize: 12 }}>Shuffle</Text></Pressable>}
+      >
+        <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
+          {MEAL_SLOTS.map((m) => (
+            <Chip key={m.slot} label={m.label} icon={m.icon} active={planSlot === m.slot} onPress={() => setPlanSlot(m.slot)} />
+          ))}
+        </View>
+        <Muted style={{ fontSize: 12 }}>
+          {planForSlot.window} · aim for ~{planForSlot.targetKcal} kcal ({Math.round(slotShare(profile.goal, planSlot) * 100)}% of your day)
+        </Muted>
+        {planForSlot.options.map((o, i) => (
+          <View key={i} style={{ backgroundColor: colors.panelHi, borderRadius: 12, padding: 12, gap: 6 }}>
             <View style={styles.between}>
-              <Text style={{ color: colors.text, fontWeight: '800' }}>{m.meal}</Text>
-              <Text style={{ color: colors.accent, fontWeight: '800' }}>~{Math.round(targets.kcal * m.share)} kcal</Text>
+              <Text style={{ color: colors.text, fontWeight: '900' }}>Option {i + 1}</Text>
+              <Text style={{ color: colors.accent, fontWeight: '900' }}>{o.kcal} kcal · P {o.protein}g</Text>
             </View>
-            <Muted style={{ fontSize: 13 }}>{m.ideas.join(' · ')}</Muted>
+            {o.items.map((f) => (
+              <View key={f.name} style={[styles.row, { gap: 8 }]}>
+                <Icon name={GROUP_INFO[f.group].icon} size={14} color={colors.muted} />
+                <Text style={{ color: colors.text, flex: 1 }}>{f.name}</Text>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>{f.kcal}</Text>
+              </View>
+            ))}
+            <Button
+              small
+              variant="ghost"
+              icon="playlist-plus"
+              label={`Log as ${planForSlot.label.toLowerCase()}`}
+              onPress={() => {
+                tap('success');
+                g.logMeal(o.items.map(({ name, kcal, protein, carbs, fat, tag, group }) => ({ name, kcal, protein, carbs, fat, tag, group })), planSlot);
+              }}
+            />
           </View>
         ))}
+        <Muted style={{ fontSize: 11 }}>BMR {targets.bmr} · TDEE {targets.tdee} · daily target {targets.kcal} kcal / {targets.protein} g protein</Muted>
       </Panel>
 
-      <AddFoodModal visible={open} onClose={() => setOpen(false)} />
+      <AddFoodModal visible={modalSlot !== null} initialSlot={modalSlot ?? slotForTime()} onClose={() => setModalSlot(null)} />
     </Screen>
   );
 }

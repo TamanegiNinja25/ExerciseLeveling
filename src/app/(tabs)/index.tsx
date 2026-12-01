@@ -5,8 +5,10 @@ import { FlameAura } from '@/components/Flame';
 import {
   Avatar, Button, Icon, Label, Muted, Panel, ProgressBar, RankBadge, Screen, styles, tap,
 } from '@/components/ui';
-import { addDays, msUntilMidnight, todayKey } from '@/engine/dates';
-import { power, RANK_THRESHOLDS, rankForLevel, STAT_LABELS, xpToNext } from '@/engine/leveling';
+import { addDays, formatShort, msUntilMidnight, todayKey } from '@/engine/dates';
+import { power, RANK_THRESHOLDS, STAT_LABELS, xpToNext } from '@/engine/leveling';
+import { isEligible, liveReadiness, nextRank, READINESS_LABEL, READINESS_PASS, upcomingWeeklyUpdate } from '@/engine/ranks';
+import type { ReadinessBreakdown } from '@/engine/types';
 import { taskCompletion } from '@/engine/quests';
 import type { MessageKind, StatKey } from '@/engine/types';
 import { useGame } from '@/store/useGame';
@@ -25,7 +27,7 @@ function useCountdown() {
 }
 
 /** Which unread notice deserves the home-screen banner. */
-const BANNER_PRIORITY: Record<MessageKind, number> = { penalty: 5, rank: 4, levelup: 3, achievement: 2, clear: 2, quest: 1, info: 1 };
+const BANNER_PRIORITY: Record<MessageKind, number> = { penalty: 5, rank: 4, weekly: 3, levelup: 3, achievement: 2, clear: 2, points: 1, quest: 1, info: 1 };
 
 function Tile({ icon, value, label, color = colors.text }: { icon: string; value: string | number; label: string; color?: string }) {
   return (
@@ -41,14 +43,18 @@ export default function Status() {
   const g = useGame();
   const countdown = useCountdown();
   const profile = g.profile!;
-  const rank = rankForLevel(g.level);
+  const rank = g.rank;
+  const eligible = isEligible(g);
+  const trialRank = nextRank(rank);
+  const readiness = eligible ? liveReadiness(g, todayKey()) : null;
+  const reviewDate = upcomingWeeklyUpdate(g, todayKey());
   const need = xpToNext(g.level);
   const today = g.days[todayKey()];
   const unread = g.messages.filter((m) => !m.read);
   // Only surface fresh news (today/yesterday); older items wait in the System Log.
   const fresh = unread.filter((m) => m.date >= addDays(todayKey(), -1));
   const latest = [...fresh].sort((a, b) => BANNER_PRIORITY[b.kind] - BANNER_PRIORITY[a.kind])[0];
-  const nextRank = [...RANK_THRESHOLDS].reverse().find((r) => r.minLevel > g.level);
+  const rankGate = trialRank ? RANK_THRESHOLDS.find((r) => r.rank === trialRank) : undefined;
   const [assigning, setAssigning] = useState(false);
 
   return (
@@ -101,15 +107,50 @@ export default function Status() {
       <Panel title={`Level ${g.level}`} icon="star-circle" right={<Text style={{ color: colors.muted, fontWeight: '700' }}>{g.xp} / {need} XP</Text>}>
         <ProgressBar value={g.xp / need} height={10} />
         <Muted style={{ fontSize: 12 }}>{need - g.xp} XP to level {g.level + 1} · Lifetime {g.totalXp.toLocaleString()} XP</Muted>
-        {nextRank && (
+        {rankGate && !eligible && (
           <View style={[styles.row, { gap: 6 }]}>
-            <RankBadge rank={nextRank.rank} size={18} />
+            <RankBadge rank={rankGate.rank} size={18} />
             <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700' }}>
-              {nextRank.rank}-Rank at Lv. {nextRank.minLevel} · {nextRank.minLevel - g.level} level{nextRank.minLevel - g.level === 1 ? '' : 's'} to go
+              {rankGate.rank}-Rank trial unlocks at Lv. {rankGate.minLevel} · {rankGate.minLevel - g.level} level{rankGate.minLevel - g.level === 1 ? '' : 's'} to go
             </Text>
           </View>
         )}
       </Panel>
+
+      {eligible && trialRank && readiness && (
+        <Pressable onPress={() => router.push('/weekly')}>
+          <Panel
+            title={`${trialRank}-Rank trial`}
+            icon="shield-sword"
+            tone={readiness.factor >= READINESS_PASS ? 'success' : 'accent'}
+            right={<Text style={{ color: colors.muted, fontWeight: '800', fontSize: 12 }}>Weekly update · {formatShort(reviewDate)}</Text>}
+          >
+            <View style={styles.between}>
+              <View>
+                <Label>Level-up factor (last 7 days)</Label>
+                <Text style={{ color: readiness.factor >= READINESS_PASS ? colors.success : colors.accent, fontSize: 30, fontWeight: '900' }}>
+                  {readiness.factor}<Text style={{ color: colors.muted, fontSize: 16 }}> / 100</Text>
+                </Text>
+              </View>
+              <RankBadge rank={trialRank} size={40} />
+            </View>
+            <View>
+              <ProgressBar value={readiness.factor / 100} color={readiness.factor >= READINESS_PASS ? colors.success : colors.accent} height={10} />
+              <View style={{ position: 'absolute', left: `${READINESS_PASS}%`, top: -3, width: 2, height: 16, backgroundColor: colors.text }} />
+            </View>
+            {(Object.keys(READINESS_LABEL) as (keyof ReadinessBreakdown)[]).map((k) => (
+              <View key={k} style={[styles.row, { gap: 8 }]}>
+                <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700', width: 104 }}>{READINESS_LABEL[k].name}</Text>
+                <View style={{ flex: 1 }}><ProgressBar value={readiness.breakdown[k]} height={6} color={readiness.breakdown[k] >= 0.8 ? colors.success : readiness.breakdown[k] >= 0.5 ? colors.accent : colors.danger} /></View>
+                <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800', width: 36, textAlign: 'right' }}>{Math.round(readiness.breakdown[k] * 100)}%</Text>
+              </View>
+            ))}
+            <Muted style={{ fontSize: 13 }}>
+              {readiness.factor >= READINESS_PASS ? '✓ On track to be promoted. ' : `Need ${READINESS_PASS}+ to be promoted. `}{readiness.tips[0]}
+            </Muted>
+          </Panel>
+        </Pressable>
+      )}
 
       {today && (
         <Pressable onPress={() => router.push('/quest')}>
@@ -158,12 +199,20 @@ export default function Status() {
       <Panel
         title="Stats"
         icon="chart-box"
-        right={g.statPoints > 0 ? (
+        right={g.bonusPoints > 0 ? (
           <Pressable onPress={() => setAssigning(!assigning)} style={{ backgroundColor: assigning ? colors.accent : colors.accentSoft, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: assigning ? '#1A1206' : colors.accent, fontWeight: '900', fontSize: 12 }}>{assigning ? 'Done' : `Assign ${g.statPoints} pts`}</Text>
+            <Text style={{ color: assigning ? '#1A1206' : colors.accent, fontWeight: '900', fontSize: 12 }}>{assigning ? 'Done' : `Assign ${g.bonusPoints} bonus`}</Text>
           </Pressable>
         ) : undefined}
       >
+        <View style={[styles.row, { gap: 6, backgroundColor: colors.panelHi, borderRadius: 8, padding: 8 }]}>
+          <Icon name="auto-fix" size={16} color={colors.info} />
+          <Text style={{ color: colors.muted, fontSize: 12, flex: 1 }}>
+            {g.statPoints > 0
+              ? `${g.statPoints} level-up point${g.statPoints === 1 ? '' : 's'} will auto-allocate when you clear today's quest.`
+              : 'Level-up points auto-allocate to the stats your quest trains. Bonus points from milestones are yours to assign.'}
+          </Text>
+        </View>
         {(Object.keys(STAT_LABELS) as StatKey[]).map((k) => (
           <View key={k} style={styles.between}>
             <View style={{ flex: 1 }}>
@@ -173,7 +222,7 @@ export default function Status() {
               <Muted style={{ fontSize: 12 }}>{STAT_LABELS[k].desc}</Muted>
             </View>
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: '900', marginHorizontal: 12, fontVariant: ['tabular-nums'] }}>{g.stats[k]}</Text>
-            {assigning && g.statPoints > 0 && (
+            {assigning && g.bonusPoints > 0 && (
               <Pressable onPress={() => { tap('medium'); g.allocate(k); }} style={{ backgroundColor: colors.accentSoft, borderRadius: 8, padding: 6 }}>
                 <Icon name="plus" size={18} color={colors.accent} />
               </Pressable>
@@ -186,6 +235,7 @@ export default function Status() {
         <Button label="Progress" icon="camera" variant="ghost" onPress={() => router.push('/progress')} style={{ flex: 1 }} />
         <Button label="Achievements" icon="trophy-variant" variant="ghost" onPress={() => router.push('/achievements')} style={{ flex: 1 }} />
       </View>
+      <Button label="Weekly updates & rank trials" icon="calendar-week" variant="ghost" onPress={() => router.push('/weekly')} />
     </Screen>
   );
 }

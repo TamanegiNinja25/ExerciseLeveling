@@ -13,15 +13,19 @@ import {
 } from '../engine/game';
 import { checkAchievements } from '../engine/achievements';
 import { uid } from '../engine/leveling';
-import type { Avatar, FoodEntry, GameData, Profile, Settings, StatKey } from '../engine/types';
+import { migrate, STORE_VERSION } from '../engine/migrate';
+import type { Avatar, FoodEntry, GameData, MealSlot, Profile, Settings, StatKey } from '../engine/types';
 
 interface Actions {
   onboard: (profile: Omit<Profile, 'createdAt'>) => void;
   runRollover: () => void;
   setTask: (taskId: string, done: number) => void;
   finishWorkout: (workoutId: string, durationSec: number, performed: Record<string, number>) => number;
+  /** Spend one bonus point (level-up points are allocated automatically). */
   allocate: (stat: StatKey) => void;
   addFood: (food: Omit<FoodEntry, 'id' | 'date' | 'time'>, date?: string) => void;
+  /** Log several foods at once, e.g. a whole meal-plan option. */
+  logMeal: (foods: Omit<FoodEntry, 'id' | 'date' | 'time' | 'meal'>[], meal: MealSlot) => void;
   removeFood: (id: string) => void;
   addWater: (ml: number) => void;
   logWeight: (kg: number) => void;
@@ -40,7 +44,7 @@ export type GameStore = GameData & Actions;
 
 /** Pull just the data fields so engine functions never see store actions. */
 function dataOf(s: GameStore): GameData {
-  const { onboard, runRollover, setTask, finishWorkout, allocate, addFood, removeFood, addWater, logWeight,
+  const { onboard, runRollover, setTask, finishWorkout, allocate, addFood, logMeal, removeFood, addWater, logWeight,
     addPhoto, removePhoto, markMessagesRead, setAvatar, setTitle, updateProfile, updateSettings, resetAll,
     ...data } = s;
   return data;
@@ -71,6 +75,12 @@ export const useGame = create<GameStore>()(
           mutate((d) => {
             const day = date ?? todayKey();
             d.foods.push({ ...food, id: uid('food'), date: day, time: Date.now() });
+            checkAchievements(d, todayKey());
+          }),
+        logMeal: (foods, meal) =>
+          mutate((d) => {
+            const now = Date.now();
+            foods.forEach((f, i) => d.foods.push({ ...f, meal, id: uid('food'), date: todayKey(), time: now + i }));
             checkAchievements(d, todayKey());
           }),
         removeFood: (id) => mutate((d) => void (d.foods = d.foods.filter((f) => f.id !== id))),
@@ -113,7 +123,8 @@ export const useGame = create<GameStore>()(
     },
     {
       name: 'exercise-leveling/v1',
-      version: 1,
+      version: STORE_VERSION,
+      migrate: (persisted, version) => migrate(persisted, version, todayKey()) as unknown as GameStore,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => dataOf(s),
     },

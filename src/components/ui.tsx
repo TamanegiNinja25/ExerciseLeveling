@@ -193,8 +193,8 @@ export function H1({ children }: { children: ReactNode }) {
   return <Text style={styles.h1}>{children}</Text>;
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.muted, style]}>{children}</Text>;
+export function Muted({ children, style, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  return <Text numberOfLines={numberOfLines} style={[styles.muted, style]}>{children}</Text>;
 }
 
 export function Empty({ icon, text }: { icon: string; text: string }) {
