@@ -1,18 +1,10 @@
-## Exercise Leveling v1.3.0: Filipino favourites, meal rhythm & update alerts
+## Exercise Leveling v1.3.1: polish
 
-### 🍲 Many more dishes
-- **245 foods** (up from 129), including a full **Filipino** menu: tocino, tocilog, tapsilog, longsilog, pork sisig, chicken & pork adobo, sinigang, kare-kare, bulalo, lechon kawali, pancit, lumpia, chicken inasal, kwek-kwek, isaw, taho, halo-halo, leche flan and more.
-- New cuisines: **Filipino, Korean, Chinese, Thai & Vietnamese, Indian, Mediterranean, Italian, Mexican**.
-- New dish-type groups: **Rice & mixed dishes, Soups & stews, Street food, Desserts & kakanin**. Filter by any of them when logging.
+### Fixed
+- Status screen tiles: labels such as **WORKOUTS** no longer wrap onto two lines on narrower phones (found while testing on an Infinix X6833B).
 
-### 🍽️ Meal rhythm & body impact
-The app now notices whether you actually ate **breakfast, lunch, dinner and a snack**:
-- All 3 main meals: your body is well fuelled, **+3%** to tomorrow's intensity.
-- Each skipped main meal: recovery suffers, so tomorrow is **eased by 4%** for safety.
-- The Fuel tab shows what each meal does for your body (morning energy, afternoon performance, overnight recovery, steady blood sugar). Today's meals only count as skipped once their time window has passed.
-
-### ⬆️ Update notifications
-The app now checks for new versions on its own. When one is released, you get a notification and a banner with release notes and a one-tap download. Manage it in **Settings → App updates**.
+### Also in this release
+This is the first update that v1.3.0 can announce by itself. If you have v1.3.0 installed, you should get an **"update available"** notification and a banner on the Status screen. Tap **Download** to install this version over your current app; your progress is kept.
 
 ### Upgrading
-Installs over v1.2.0 and keeps all your progress.
+Installs over v1.3.0 (or any earlier version) and keeps all your progress.

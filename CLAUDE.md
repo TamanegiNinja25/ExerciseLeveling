@@ -46,7 +46,7 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 
 ## Changelog
 
-### Unreleased
+### v1.3.1 (2026-12-02)
 - Status tiles: labels stay on one line (`adjustsFontSizeToFit`). "WORKOUTS" wrapped on a 1080px-wide Infinix X6833B.
 
 ### v1.3.0 (2026-12-02)
