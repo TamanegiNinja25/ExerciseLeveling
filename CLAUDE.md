@@ -46,6 +46,9 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 
 ## Changelog
 
+### Unreleased
+- Fuel food log: meal-window text truncates instead of colliding with the calorie count ("Between meals / post-workout0/229" on the Infinix), and the snack window is shortened to "Between meals".
+
 ### v1.3.1 (2026-12-02)
 - Status tiles: labels stay on one line (`adjustsFontSizeToFit`). "WORKOUTS" wrapped on a 1080px-wide Infinix X6833B.
 

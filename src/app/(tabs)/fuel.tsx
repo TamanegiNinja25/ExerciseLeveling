@@ -270,10 +270,10 @@ export default function Fuel() {
           return (
             <View key={m.slot} style={{ gap: 6, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
               <View style={styles.between}>
-                <View style={[styles.row, { gap: 6 }]}>
+                <View style={[styles.row, { gap: 6, flex: 1, marginRight: 8 }]}>
                   <Icon name={m.icon} size={18} color={colors.accent} />
                   <Text style={{ color: colors.text, fontWeight: '900' }}>{m.label}</Text>
-                  <Text style={{ color: colors.faint, fontSize: 11 }}>{m.window}</Text>
+                  <Text numberOfLines={1} style={{ color: colors.faint, fontSize: 11, flexShrink: 1 }}>{m.window}</Text>
                 </View>
                 <Pressable hitSlop={8} onPress={() => setModalSlot(m.slot)} style={[styles.row, { gap: 2 }]}>
                   <Text style={{ color: kcal > slotTarget * 1.2 ? colors.danger : colors.muted, fontWeight: '800', fontSize: 12 }}>{kcal}/{slotTarget}</Text>

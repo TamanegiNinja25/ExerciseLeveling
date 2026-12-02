@@ -83,7 +83,7 @@ export const MEAL_SLOTS: SlotInfo[] = [
   { slot: 'breakfast', label: 'Breakfast', icon: 'weather-sunset-up', window: '6:00–10:00' },
   { slot: 'lunch', label: 'Lunch', icon: 'weather-sunny', window: '11:00–14:00' },
   { slot: 'dinner', label: 'Dinner', icon: 'weather-night', window: '17:00–21:00' },
-  { slot: 'snack', label: 'Snack', icon: 'cookie', window: 'Between meals / post-workout' },
+  { slot: 'snack', label: 'Snack', icon: 'cookie', window: 'Between meals' },
 ];
 
 /** Share of the daily calorie target per meal, by goal. */
