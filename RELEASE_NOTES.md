@@ -1,10 +1,7 @@
-## Exercise Leveling v1.3.1: polish
+## Exercise Leveling v1.3.2: polish
 
 ### Fixed
-- Status screen tiles: labels such as **WORKOUTS** no longer wrap onto two lines on narrower phones (found while testing on an Infinix X6833B).
-
-### Also in this release
-This is the first update that v1.3.0 can announce by itself. If you have v1.3.0 installed, you should get an **"update available"** notification and a banner on the Status screen. Tap **Download** to install this version over your current app; your progress is kept.
+- Fuel tab food log: the meal time window (for example "Between meals") no longer runs into the calorie count on narrower phones. The Snack window is now simply "Between meals".
 
 ### Upgrading
-Installs over v1.3.0 (or any earlier version) and keeps all your progress.
+Installs over v1.3.1 (or any earlier version) and keeps all your progress. If you have v1.3.0 or later, the app will notify you about this update.
