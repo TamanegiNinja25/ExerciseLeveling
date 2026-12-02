@@ -20,6 +20,8 @@ npm test              # engine tests (tsx + node:test). Needs Node 22+.
 npx expo export --platform web   # quick bundle sanity check without Android SDK
 ```
 
+**Device testing:** an Android phone may be attached over USB (`adb devices`; SDK at `%LOCALAPPDATA%\Android\Sdk`). Install the CI or release APK with `adb install -r <apk>`, which keeps the user's data (CI builds use the same debug keystore). Treat the phone's app data as the user's real progress: look, don't log food or tick tasks. Local Gradle builds need a JDK ≤ 23 and fail inside a sandbox that blocks loopback sockets, so prefer the CI artifact.
+
 The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `expo prebuild` → `./gradlew assembleRelease`. Pushing a `v*` tag publishes a GitHub Release.
 
 ## Architecture rules
@@ -43,6 +45,9 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 4. Commit, then `git tag vX.Y.Z && git push origin main --tags`.
 
 ## Changelog
+
+### Unreleased
+- Status tiles: labels stay on one line (`adjustsFontSizeToFit`). "WORKOUTS" wrapped on a 1080px-wide Infinix X6833B.
 
 ### v1.3.0 (2026-12-02)
 - **Foods**: 245 presets. New `Cuisine` values (filipino, korean, chinese, thai_viet, indian, mediterranean, italian, mexican; `asian` relabelled "Other Asian") and dish-type `FoodGroup`s (`mixed_dishes`, `soups_stews`, `street_food`, `desserts`). `GROUP_INFO[g].kind` (`nutrient` | `dish` | `other`) decides which groups count toward the Fuel tab's daily food-group check. The meal-plan builder treats `mixed_dishes` as mains and `soups_stews` as sides.

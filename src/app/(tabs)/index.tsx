@@ -35,7 +35,7 @@ function Tile({ icon, value, label, color = colors.text }: { icon: string; value
     <View style={{ flex: 1, backgroundColor: colors.panel, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12, alignItems: 'center', gap: 2 }}>
       <Icon name={icon} size={20} color={color} />
       <Text style={{ color: colors.text, fontSize: 18, fontWeight: '900' }}>{value}</Text>
-      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
