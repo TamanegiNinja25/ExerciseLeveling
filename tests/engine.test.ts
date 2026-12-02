@@ -29,6 +29,13 @@ function clearDay(d: GameData, date: string) {
   for (const t of d.days[date].tasks) setTaskDone(d, date, t.id, t.target);
 }
 
+/** Logs `kcal` split across breakfast, lunch and dinner. */
+function logThreeMeals(d: GameData, date: string, kcal: number, tag: FoodEntry['tag'] = 'whole') {
+  for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
+    d.foods.push({ id: `${date}_${meal}`, date, name: meal, kcal: kcal / 3, protein: 0, carbs: 0, fat: 0, tag, meal, time: 0 });
+  }
+}
+
 const totals = (o: Partial<DayTotals>): DayTotals => ({ kcal: 0, protein: 0, carbs: 0, fat: 0, entries: 1, processed: 0, ...o });
 
 test('dates: arithmetic and month grid', () => {
@@ -94,14 +101,12 @@ test('game: one feast is spread across the next three days', () => {
   const d = newGame();
   const targets = computeTargets(d.profile!);
   const day1 = addDays(START, 1);
-  // Normal days around a single feast on day 3 (unlogged days would add their own +5%).
+  // Normal days around a single feast on day 3, each eaten as 3 main meals (+3% regular-meal bonus).
   const log = [[START, 1], [day1, 1], [addDays(START, 2), 1.5], [addDays(START, 3), 1], [addDays(START, 4), 1]] as const;
-  for (const [date, ratio] of log) {
-    const kcal = targets.kcal * ratio;
-    d.foods.push({ id: date, date, name: 'Meal', kcal, protein: 0, carbs: 0, fat: 0, tag: 'whole', time: 0 });
-  }
+  for (const [date, ratio] of log) logThreeMeals(d, date, targets.kcal * ratio);
   const diets = [3, 4, 5].map((n) => computeIntensity(d, addDays(START, n)).diet);
-  assert.deepEqual(diets, [0.15, 0.09, 0.06]); // 0.3 weighted 0.5 → 0.3 → 0.2
+  // Daily values: normal 0.03, feast 0.33 → weighted 50/30/20 as the feast ages.
+  assert.deepEqual(diets, [0.18, 0.12, 0.09]);
 });
 
 test('quests: targets scale with intensity', () => {
@@ -156,13 +161,13 @@ test('game: first day is a grace day; later misses cost XP and spawn a penalty q
 test('game: diet logged yesterday changes today\'s intensity', () => {
   const d = newGame();
   const targets = computeTargets(d.profile!);
-  const feast: FoodEntry = { id: 'f', date: START, name: 'Feast', kcal: targets.kcal * 1.5, protein: 0, carbs: 0, fat: 0, tag: 'processed', time: 0 };
-  d.foods.push(feast);
+  logThreeMeals(d, START, targets.kcal * 1.5, 'processed');
   clearDay(d, START);
   const projected = projectIntensity(d, addDays(START, 1), 'cleared');
   rollover(d, addDays(START, 1));
   const today = d.days[addDays(START, 1)];
-  assert.equal(today.intensity.diet, 0.33);
+  // surplus +30%, 3 processed items +9%, all 3 main meals +3%
+  assert.equal(today.intensity.diet, 0.42);
   assert.equal(today.intensity.total, projected.total);
   assert.equal(today.intensity.total, computeIntensity(d, addDays(START, 1)).total);
   assert.ok(today.intensity.total > 1.3);
@@ -313,4 +318,53 @@ test('data: foods, exercise ladders, tutorials and workout references are valid'
   for (const w of WORKOUTS) for (const s of w.steps) assert.doesNotThrow(() => getExercise(s.exerciseId));
   assert.equal(maxTierForRank('E'), 2);
   assert.equal(maxTierForRank('S'), 6);
+});
+
+// ── v1.3: meal rhythm, dish categories, update checks ─────────────────────
+import { mealRhythm } from '../src/engine/nutrition';
+import { compareVersions, isNewer, plainNotes } from '../src/engine/version';
+import { CUISINE_LABEL, GROUP_INFO } from '../src/data/foods';
+
+test('meal rhythm: all 3 main meals +3%, each skipped main meal −4%', () => {
+  assert.equal(mealRhythm(['breakfast', 'lunch', 'dinner']).value, 0.03);
+  assert.equal(mealRhythm(['breakfast', 'lunch', 'dinner', 'snack']).level, 'well');
+  const noBreakfast = mealRhythm(['lunch', 'dinner']);
+  assert.equal(noBreakfast.value, -0.04);
+  assert.equal(noBreakfast.slots.find((s) => s.slot === 'breakfast')!.status, 'skipped');
+  assert.equal(mealRhythm(['snack']).value, -0.12);
+  assert.equal(mealRhythm([]).level, 'unknown');
+});
+
+test('meal rhythm: today only counts a meal as skipped once its window has passed', () => {
+  const morning = mealRhythm(['breakfast'], true, new Date(2026, 0, 5, 9, 0));
+  assert.equal(morning.value, 0);
+  assert.equal(morning.level, 'steady');
+  const afternoon = mealRhythm(['breakfast'], true, new Date(2026, 0, 5, 16, 0));
+  assert.equal(afternoon.value, -0.04); // lunch window (until 15:00) has passed
+  assert.equal(afternoon.slots.find((s) => s.slot === 'dinner')!.status, 'pending');
+});
+
+test('meal rhythm feeds the diet modifier', () => {
+  const targets = computeTargets(profile());
+  const base = { kcal: targets.kcal, entries: 3 };
+  assert.equal(dietModifier(totals({ ...base, slots: ['breakfast', 'lunch', 'dinner'] }), targets, 'general').value, 0.03);
+  assert.equal(dietModifier(totals({ ...base, slots: ['lunch', 'dinner'] }), targets, 'general').value, -0.04);
+});
+
+test('foods: Filipino and other dish categories are present and valid', () => {
+  for (const name of ['Tocino (100g)', 'Pork sisig (sizzling plate)', 'Tocilog (tocino, garlic rice, egg)', 'Chicken adobo (2 pcs)', 'Sinigang na baboy (1 bowl)', 'Halo-halo']) {
+    assert.ok(FOOD_PRESETS.some((f) => f.name === name), name);
+  }
+  for (const c of Object.keys(CUISINE_LABEL)) assert.ok(FOOD_PRESETS.some((f) => f.cuisine === c), `no foods for cuisine ${c}`);
+  for (const g of Object.keys(GROUP_INFO)) assert.ok(FOOD_PRESETS.some((f) => f.group === g), `no foods in group ${g}`);
+  assert.ok(FOOD_PRESETS.length >= 240);
+});
+
+test('version compare and release notes formatting', () => {
+  assert.equal(compareVersions('1.10.0', '1.9.9'), 1);
+  assert.equal(compareVersions('v1.2.0', '1.2.0'), 0);
+  assert.equal(compareVersions('1.2', '1.2.1'), -1);
+  assert.ok(isNewer('1.3.0', '1.2.0'));
+  assert.ok(!isNewer('1.2.0', '1.2.0'));
+  assert.equal(plainNotes('## Title\n**Bold** and `code` [link](http://x)'), 'Title\nBold and code link');
 });

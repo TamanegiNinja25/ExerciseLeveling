@@ -1,11 +1,13 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, View } from 'react-native';
 import { msUntilMidnight } from '@/engine/dates';
 import { scheduleReminders } from '@/notifications';
 import { useGame, waitForHydration } from '@/store/useGame';
 import { colors } from '@/theme';
+import { checkForUpdates } from '@/updates';
 
 const navTheme = {
   ...DarkTheme,
@@ -26,8 +28,17 @@ export default function RootLayout() {
   // Re-evaluate when returning to the foreground and exactly at midnight.
   useEffect(() => {
     if (!ready) return;
+    void checkForUpdates();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') useGame.getState().runRollover();
+      if (s === 'active') {
+        useGame.getState().runRollover();
+        void checkForUpdates(); // throttled to once every 6 hours
+      }
+    });
+    // Tapping an "update available" notification opens the release page.
+    const tapSub = Platform.OS === 'web' ? null : Notifications.addNotificationResponseReceivedListener((r) => {
+      const data = r.notification.request.content.data as { kind?: string; url?: string } | undefined;
+      if (data?.kind === 'update' && data.url) void Linking.openURL(data.url);
     });
     let timer: ReturnType<typeof setTimeout>;
     const armMidnight = () => {
@@ -39,6 +50,7 @@ export default function RootLayout() {
     armMidnight();
     return () => {
       sub.remove();
+      tapSub?.remove();
       clearTimeout(timer);
     };
   }, [ready]);

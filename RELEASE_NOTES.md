@@ -1,20 +1,18 @@
-## Exercise Leveling v1.2.0: rank trials, exercise levels & a full kitchen
+## Exercise Leveling v1.3.0: Filipino favourites, meal rhythm & update alerts
 
-### 🛡️ Rank trials & weekly updates
-Reaching a rank's level now makes you **eligible**, not promoted. Every **Monday** a weekly update scores your last 7 days with a **level-up factor** (0–100) that asks whether your body can handle the next rank. It weighs consistency, completion, load tolerance, nutrition and recovery. Score **70+** to be promoted, with +3 bonus points and a flame burst. If you fall short, you get tips and another check next Monday. Track it live on the Status screen or in **Weekly updates**.
+### 🍲 Many more dishes
+- **245 foods** (up from 129), including a full **Filipino** menu: tocino, tocilog, tapsilog, longsilog, pork sisig, chicken & pork adobo, sinigang, kare-kare, bulalo, lechon kawali, pancit, lumpia, chicken inasal, kwek-kwek, isaw, taho, halo-halo, leche flan and more.
+- New cuisines: **Filipino, Korean, Chinese, Thai & Vietnamese, Indian, Mediterranean, Italian, Mexican**.
+- New dish-type groups: **Rice & mixed dishes, Soups & stews, Street food, Desserts & kakanin**. Filter by any of them when logging.
 
-### ⭐ Automatic + bonus stat points
-- Level-up points are **allocated automatically** when you clear a daily quest, to the stats that quest trained.
-- **Bonus points** you assign yourself are earned along the way: halfway through a quest, workouts, cleared penalties, 7-day streaks, achievements and promotions.
+### 🍽️ Meal rhythm & body impact
+The app now notices whether you actually ate **breakfast, lunch, dinner and a snack**:
+- All 3 main meals: your body is well fuelled, **+3%** to tomorrow's intensity.
+- Each skipped main meal: recovery suffers, so tomorrow is **eased by 4%** for safety.
+- The Fuel tab shows what each meal does for your body (morning energy, afternoon performance, overnight recovery, steady blood sugar). Today's meals only count as skipped once their time window has passed.
 
-### 🏋️ Exercise levels & tutorials
-- **60 exercises** in Push / Pull / Core / Legs / Cardio / Mobility ladders, from Level 1 (Foundation) to Level 6 (Master). Higher levels unlock with rank.
-- **Every exercise has a tutorial**: steps, an animated rep-tempo guide, breathing, common mistakes and easier/harder progressions. Tap **?** on any quest task or workout step.
-
-### 🍱 Food & meal plans
-- **129 foods** across **11 food groups** and **7 categories** (Japanese, Asian, Western, fast food, convenience store, café, home-cooked).
-- Log by **Breakfast / Lunch / Dinner / Snack**, with servings, filters, per-meal targets and a daily food-group check.
-- The **meal plan is organised by time of day**: 3 options per meal sized to your calories and goal. Shuffle them, or log one in a tap.
+### ⬆️ Update notifications
+The app now checks for new versions on its own. When one is released, you get a notification and a banner with release notes and a one-tap download. Manage it in **Settings → App updates**.
 
 ### Upgrading
-Installs over v1.1.0 and keeps your progress. Unspent stat points from earlier versions become bonus points, and your current rank is kept.
+Installs over v1.2.0 and keeps all your progress.

@@ -5,13 +5,14 @@ import { Button, Chip, Icon, Label, Muted, Panel, ProgressBar, Screen, styles, t
 import { CUISINE_LABEL, FOOD_PRESETS, GROUP_INFO, TAG_LABEL, type FoodPreset } from '@/data/foods';
 import { diffDays, todayKey } from '@/engine/dates';
 import { dietModifier } from '@/engine/intensity';
-import { buildMealPlan, computeTargets, GOAL_LABEL, MEAL_SLOTS, slotForTime, slotShare, totalsFor } from '@/engine/nutrition';
+import { buildMealPlan, computeTargets, GOAL_LABEL, MEAL_SLOTS, mealRhythm, slotForTime, slotShare, totalsFor, type SlotStatus } from '@/engine/nutrition';
 import type { Cuisine, FoodEntry, FoodGroup, FoodTag, MealSlot } from '@/engine/types';
 import { useGame } from '@/store/useGame';
 import { colors } from '@/theme';
 
 const TAG_COLOR: Record<FoodTag, string> = { whole: colors.success, processed: colors.accent, sugary: colors.danger };
 const SERVINGS = [0.5, 1, 1.5, 2];
+const STATUS_COLOR: Record<SlotStatus, string> = { eaten: colors.success, skipped: colors.danger, pending: colors.faint };
 const slotLabel = (s: MealSlot) => MEAL_SLOTS.find((m) => m.slot === s)!.label;
 
 function MacroBar({ label, value, target, unit, color }: { label: string; value: number; target: number; unit: string; color: string }) {
@@ -191,6 +192,8 @@ export default function Fuel() {
   const plan = useMemo(() => buildMealPlan(targets, profile.goal, daySeed + shuffle), [targets.kcal, profile.goal, daySeed, shuffle]);
   const planForSlot = plan.find((p) => p.slot === planSlot)!;
   const groupsToday = new Set(entries.map((f) => f.group).filter(Boolean));
+  const coreGroups = (Object.keys(GROUP_INFO) as FoodGroup[]).filter((k) => GROUP_INFO[k].kind === 'nutrient');
+  const rhythm = mealRhythm(t.slots ?? [], true);
 
   return (
     <Screen>
@@ -210,9 +213,9 @@ export default function Fuel() {
         <Button label={`Log ${slotLabel(slotForTime()).toLowerCase()}`} icon="plus" onPress={() => setModalSlot(slotForTime())} />
       </Panel>
 
-      <Panel title="Food groups today" icon="shape" right={<Text style={{ color: colors.muted, fontWeight: '800', fontSize: 12 }}>{groupsToday.size}/{Object.keys(GROUP_INFO).length - 2} core</Text>}>
+      <Panel title="Food groups today" icon="shape" right={<Text style={{ color: colors.muted, fontWeight: '800', fontSize: 12 }}>{coreGroups.filter((k) => groupsToday.has(k)).length}/{coreGroups.length} core</Text>}>
         <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
-          {(Object.keys(GROUP_INFO) as FoodGroup[]).filter((k) => k !== 'drinks' && k !== 'supplements').map((k) => {
+          {coreGroups.map((k) => {
             const on = groupsToday.has(k);
             return (
               <View key={k} style={[styles.row, { gap: 4, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: on ? colors.successSoft : colors.panelHi }]}>
@@ -222,6 +225,34 @@ export default function Fuel() {
             );
           })}
         </View>
+      </Panel>
+
+      <Panel
+        title="Meal rhythm & body impact"
+        icon="human-handsup"
+        tone={rhythm.level === 'irregular' ? 'accent' : rhythm.level === 'well' ? 'success' : 'default'}
+        right={<Text style={{ color: rhythm.value < 0 ? colors.info : rhythm.value > 0 ? colors.success : colors.muted, fontWeight: '900' }}>{rhythm.value === 0 ? '±0%' : `${rhythm.value > 0 ? '+' : '−'}${Math.round(Math.abs(rhythm.value) * 100)}%`}</Text>}
+      >
+        {rhythm.slots.map((r) => {
+          const info = MEAL_SLOTS.find((m) => m.slot === r.slot)!;
+          return (
+            <View key={r.slot} style={[styles.row, { gap: 10, alignItems: 'flex-start' }]}>
+              <Icon name={info.icon} size={20} color={STATUS_COLOR[r.status]} />
+              <View style={{ flex: 1 }}>
+                <View style={[styles.row, { gap: 6 }]}>
+                  <Text style={{ color: colors.text, fontWeight: '800' }}>{info.label}</Text>
+                  <Text style={{ color: STATUS_COLOR[r.status], fontWeight: '800', fontSize: 11 }}>
+                    {r.status === 'eaten' ? '✓ EATEN' : r.status === 'skipped' ? '✗ SKIPPED' : r.slot === 'snack' ? 'OPTIONAL' : 'PENDING'}
+                  </Text>
+                  {r.impact !== 0 && <Text style={{ color: colors.info, fontWeight: '800', fontSize: 11 }}>{Math.round(r.impact * 100)}%</Text>}
+                </View>
+                <Muted style={{ fontSize: 12 }}>{r.effect}</Muted>
+              </View>
+            </View>
+          );
+        })}
+        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>{rhythm.summary}</Text>
+        <Muted style={{ fontSize: 11 }}>All 3 main meals: body well fuelled, +3% tomorrow. Each skipped main meal: recovery suffers, −4% tomorrow (eased for safety).</Muted>
       </Panel>
 
       <Panel title="Impact on tomorrow" icon="speedometer" tone={impact.value > 0.1 ? 'danger' : impact.value < 0 ? 'accent' : 'success'}

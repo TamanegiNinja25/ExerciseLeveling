@@ -1,5 +1,5 @@
 import { addDays } from './dates';
-import { computeTargets, totalsFor, type DayTotals, type Targets } from './nutrition';
+import { computeTargets, mealRhythm, totalsFor, type DayTotals, type Targets } from './nutrition';
 import type { DateKey, GameData, Goal, IntensityBreakdown } from './types';
 
 export const INTENSITY_MIN = 0.5;
@@ -36,7 +36,7 @@ export interface Modifier {
  * `inProgress` is for live forecasts of a day that hasn't ended: a low calorie
  * count then just means "more meals to come", so it isn't treated as under-fuelling.
  */
-export function dietModifier(t: DayTotals, targets: Targets, goal: Goal, inProgress = false): Modifier {
+export function dietModifier(t: DayTotals, targets: Targets, goal: Goal, inProgress = false, now = new Date()): Modifier {
   if (t.entries === 0) {
     return inProgress
       ? { value: 0.05, reasons: ['No meals logged yet today: +5% unless you log food'] }
@@ -70,6 +70,13 @@ export function dietModifier(t: DayTotals, targets: Targets, goal: Goal, inProgr
     const junk = Math.min(0.15, t.processed * 0.03);
     value += junk;
     reasons.push(`${t.processed} processed/sugary item${t.processed > 1 ? 's' : ''}: ${pct(junk)}`);
+  }
+
+  // Meal rhythm: which of breakfast / lunch / dinner were actually eaten.
+  if (t.slots) {
+    const rhythm = mealRhythm(t.slots, inProgress, now);
+    value += rhythm.value;
+    reasons.push(rhythm.summary);
   }
 
   return { value: round2(value), reasons };

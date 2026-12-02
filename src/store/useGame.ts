@@ -14,7 +14,7 @@ import {
 import { checkAchievements } from '../engine/achievements';
 import { uid } from '../engine/leveling';
 import { migrate, STORE_VERSION } from '../engine/migrate';
-import type { Avatar, FoodEntry, GameData, MealSlot, Profile, Settings, StatKey } from '../engine/types';
+import type { Avatar, FoodEntry, GameData, MealSlot, Profile, Settings, StatKey, UpdateState } from '../engine/types';
 
 interface Actions {
   onboard: (profile: Omit<Profile, 'createdAt'>) => void;
@@ -37,6 +37,7 @@ interface Actions {
   setTitle: (title: string | null) => void;
   updateProfile: (p: Partial<Profile>) => void;
   updateSettings: (s: Partial<Settings>) => void;
+  setUpdates: (u: Partial<UpdateState>) => void;
   resetAll: () => void;
 }
 
@@ -45,7 +46,7 @@ export type GameStore = GameData & Actions;
 /** Pull just the data fields so engine functions never see store actions. */
 function dataOf(s: GameStore): GameData {
   const { onboard, runRollover, setTask, finishWorkout, allocate, addFood, logMeal, removeFood, addWater, logWeight,
-    addPhoto, removePhoto, markMessagesRead, setAvatar, setTitle, updateProfile, updateSettings, resetAll,
+    addPhoto, removePhoto, markMessagesRead, setAvatar, setTitle, updateProfile, updateSettings, setUpdates, resetAll,
     ...data } = s;
   return data;
 }
@@ -118,7 +119,13 @@ export const useGame = create<GameStore>()(
             }
           }),
         updateSettings: (s) => mutate((d) => void (d.settings = { ...d.settings, ...s })),
-        resetAll: () => set(createInitialData()),
+        setUpdates: (u) =>
+          mutate((d) => {
+            const base: UpdateState = { lastCheck: 0, latest: null, notifiedVersion: null, dismissedVersion: null, error: null };
+            d.updates = { ...base, ...d.updates, ...u };
+          }),
+        // Keep update bookkeeping across a progress reset so we don't re-notify.
+        resetAll: () => set({ ...createInitialData(), updates: get().updates }),
       };
     },
     {

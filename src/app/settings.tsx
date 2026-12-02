@@ -1,6 +1,6 @@
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { APP_VERSION, availableUpdate, checkForUpdates, openUpdate } from '@/updates';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Avatar, Button, Chip, Icon, Label, Muted, Panel, Screen, Stepper, styles } from '@/components/ui';
 import { WEEKDAY_SHORT } from '@/engine/dates';
@@ -38,6 +38,8 @@ export default function Settings() {
   const p = g.profile!;
   const [name, setName] = useState(p.name);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const update = availableUpdate(g.updates);
   const rank = g.rank;
 
   return (
@@ -121,6 +123,42 @@ export default function Settings() {
         <Toggle label="Blue-flame visual effects" value={g.settings.effects !== false} onChange={(v) => g.updateSettings({ effects: v })} />
       </Panel>
 
+      <Panel title="App updates" icon="update">
+        <View style={styles.between}>
+          <Text style={styles.text}>Installed version</Text>
+          <Text style={{ color: colors.text, fontWeight: '900' }}>v{APP_VERSION}</Text>
+        </View>
+        <Muted style={{ fontSize: 13 }}>
+          {checking
+            ? 'Checking GitHub for a new release…'
+            : update
+              ? `v${update.version} is available.`
+              : g.updates?.error
+                ? `Couldn't check for updates: ${g.updates.error}`
+                : g.updates?.latest
+                  ? `You're up to date (latest release v${g.updates.latest.version}).`
+                  : 'Not checked yet.'}
+          {g.updates?.lastCheck ? ` Last checked ${new Date(g.updates.lastCheck).toLocaleString()}.` : ''}
+        </Muted>
+        <View style={[styles.row, { gap: 8 }]}>
+          <Button
+            small
+            label={checking ? 'Checking…' : 'Check now'}
+            icon="refresh"
+            variant="ghost"
+            disabled={checking}
+            onPress={async () => {
+              setChecking(true);
+              await checkForUpdates(true);
+              setChecking(false);
+            }}
+            style={{ flex: 1 }}
+          />
+          {update && <Button small label={`Get v${update.version}`} icon="download" variant="success" onPress={() => openUpdate(update)} style={{ flex: 1 }} />}
+        </View>
+        <Toggle label="Notify me about new versions" value={g.settings.updateAlerts !== false} onChange={(v) => g.updateSettings({ updateAlerts: v })} />
+      </Panel>
+
       <Panel title="Danger zone" icon="alert" tone="danger">
         <Muted>Erase all progress, history, photos and settings. This cannot be undone.</Muted>
         {confirmReset ? (
@@ -133,7 +171,7 @@ export default function Settings() {
         )}
       </Panel>
 
-      <Muted style={{ textAlign: 'center', fontSize: 12 }}>Exercise Leveling v{Constants.expoConfig?.version ?? '1.0.0'}</Muted>
+      <Muted style={{ textAlign: 'center', fontSize: 12 }}>Exercise Leveling v{APP_VERSION}</Muted>
     </Screen>
   );
 }

@@ -44,6 +44,11 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 
 ## Changelog
 
+### v1.3.0 (2026-12-02)
+- **Foods**: 245 presets. New `Cuisine` values (filipino, korean, chinese, thai_viet, indian, mediterranean, italian, mexican; `asian` relabelled "Other Asian") and dish-type `FoodGroup`s (`mixed_dishes`, `soups_stews`, `street_food`, `desserts`). `GROUP_INFO[g].kind` (`nutrient` | `dish` | `other`) decides which groups count toward the Fuel tab's daily food-group check. The meal-plan builder treats `mixed_dishes` as mains and `soups_stews` as sides.
+- **Meal rhythm** (`engine/nutrition.ts → mealRhythm`): `totalsFor()` now records `slots` eaten (legacy entries without `meal` fall back to `slotForTime(time)`). All 3 main meals give `+REGULAR_MEALS_BONUS` (3%); each skipped main meal gives `−SKIPPED_MEAL_EASE` (4%). For a day in progress, a meal is only "skipped" after `MEAL_DEADLINE`. Folded into `dietModifier()` (so it flows through the 3-day blend) and shown in a new Fuel panel.
+- **Update notifier** (`src/updates.ts`, `engine/version.ts`): fetches `releases/latest` from GitHub on launch/foreground (throttled with `CHECK_INTERVAL_MS`), stores `GameData.updates`, sends one local notification per new version (`notifyUpdate`, channel `app-updates`; tap opens the release page), shows `UpdateBanner` on Status, and adds a Settings → App updates panel. `settings.updateAlerts` toggles alerts. Update bookkeeping survives "Reset all data".
+
 ### v1.2.0 (2026-12-01)
 - **Rank trials & weekly updates** (`engine/ranks.ts`): `GameData.rank` is now stored. `rankForLevel()` only gives *eligibility*. `runWeeklyUpdates()` (called in `rollover`) runs every Monday, computes `computeReadiness()` over the previous 7 days (weights in `READINESS_WEIGHTS`, pass at `READINESS_PASS = 70`), promotes at most one rank, and stores a `WeeklyReport`. Failed trials are re-checked the next Monday. New `/weekly` screen, plus a trial panel on Status. Unread rank-ups trigger the flame burst on launch.
 - **Points** (`engine/points.ts`): `statPoints` (from levels) are auto-allocated on quest clear via `distribute()` (largest remainder, by the stats the quest trained). The new `bonusPoints` come from milestones (`milestone()` stores once-per-day keys in `DayRecord.milestones`), achievements, streaks and promotions, and are spent with `allocateBonus`.

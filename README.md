@@ -69,9 +69,10 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 ### Nutrition ("Fuel")
 - Personal **calorie, macro and water targets** (Mifflin–St Jeor BMR × activity × goal).
-- **129 built-in foods** in **11 food groups** (grains, meat, seafood, eggs & dairy, plant protein, vegetables, fruit, nuts & fats, drinks, snacks & sweets, supplements) and **7 categories** (home-cooked, Japanese, Asian, Western, fast food, convenience store, café), plus custom entries.
+- **245 built-in foods** in **15 groups**: 8 nutrient groups (grains, meat, seafood, eggs & dairy, plant protein, vegetables, fruit, nuts & fats), 4 dish types (rice & mixed dishes, soups & stews, street food, desserts & kakanin), and snacks, drinks and supplements. They span **15 cuisines**, including a full **Filipino** menu (tocino, tocilog, tapsilog, longsilog, pork sisig, adobo, sinigang, kare-kare, lechon kawali, pancit, lumpia, kwek-kwek, halo-halo, leche flan…) plus Japanese, Korean, Chinese, Thai & Vietnamese, Indian, Mediterranean, Italian, Mexican, Western, fast food, convenience store and café. You can also add custom entries.
 - **Food log by time of day**: Breakfast / Lunch / Dinner / Snack, each with its calorie target. Pick servings (×0.5–×2), filter by group, category or "suits this meal", and see a **food-group coverage** check for the day.
 - **Meal plan by time of day**: for each meal, 3 options built from the food database to hit that meal's share of your calories, biased toward your goal (protein-forward for fat loss and muscle, carb-forward for endurance). **Shuffle** for new ideas or **log a whole option** in one tap.
+- **Meal rhythm & body impact**: the app tracks which of breakfast, lunch, dinner and snack you actually ate. All three main meals means the body is well fuelled (**+3%** tomorrow). Each skipped main meal means recovery suffers, so tomorrow's intensity is eased (**−4%** each). Each meal shows its effect on your body (morning energy, afternoon performance, overnight recovery, steady blood sugar). For today, a meal only counts as skipped once its time window has passed.
 - **Water tracker**.
 - A live **"impact on tomorrow"** readout. While the day is still in progress, low calories so far aren't counted as under-fuelling.
 
@@ -82,6 +83,7 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 ### Quality of life
 - **Daily reminder** plus a **9 PM deadline warning** (local notifications).
+- **Update notifications**: the app checks GitHub Releases on launch and when reopened (at most every 6 hours). When a new version exists, you get a notification and a banner with release notes and a one-tap APK download. **Settings → App updates** has a manual check and an on/off switch.
 - **Blue-flame effects**: an animated fire aura around your avatar that grows with your streak, rising embers, and a full-screen fire burst on **Quest Cleared**, **Level Up** and **Rank Up**. With the OS reduce-motion setting on, the flames stay still, and you can turn them off in Settings.
 - **Avatar customisation**: colours, plus emblems that unlock with level.
 - Works fully **offline**. All data stays on your device (AsyncStorage).

@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 const CHANNEL = 'daily-quest';
+const UPDATE_CHANNEL = 'app-updates';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -26,6 +27,30 @@ export async function ensurePermission(): Promise<boolean> {
   if (current.granted) return true;
   const req = await Notifications.requestPermissionsAsync();
   return req.granted;
+}
+
+/** One-off alert that a newer app version has been released. */
+export async function notifyUpdate(version: string, current: string, url: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    if (!(await ensurePermission())) return;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(UPDATE_CHANNEL, {
+        name: 'App updates',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `⬆️ Exercise Leveling v${version} is available`,
+        body: `You have v${current}. Tap to see what's new and download the update.`,
+        data: { url, kind: 'update' },
+      },
+      trigger: Platform.OS === 'android' ? { channelId: UPDATE_CHANNEL } : null,
+    });
+  } catch (e) {
+    console.warn('Failed to send update notification', e);
+  }
 }
 
 /** Re-schedules the morning reminder and the evening deadline warning. */

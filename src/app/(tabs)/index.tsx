@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FlameAura } from '@/components/Flame';
+import { UpdateBanner } from '@/components/UpdateBanner';
 import {
   Avatar, Button, Icon, Label, Muted, Panel, ProgressBar, RankBadge, Screen, styles, tap,
 } from '@/components/ui';
@@ -85,6 +86,8 @@ export default function Status() {
           </Pressable>
         </View>
       </View>
+
+      <UpdateBanner />
 
       {latest && (
         <Pressable onPress={() => router.push('/messages')}>

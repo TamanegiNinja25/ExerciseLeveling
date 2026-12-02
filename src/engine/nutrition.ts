@@ -52,12 +52,16 @@ export interface DayTotals {
   fat: number;
   entries: number;
   processed: number;
+  /** Which meals were eaten (optional so hand-built totals in tests can omit it). */
+  slots?: MealSlot[];
 }
 
 export function totalsFor(foods: FoodEntry[], date: DateKey): DayTotals {
-  const t: DayTotals = { kcal: 0, protein: 0, carbs: 0, fat: 0, entries: 0, processed: 0 };
+  const t: DayTotals = { kcal: 0, protein: 0, carbs: 0, fat: 0, entries: 0, processed: 0, slots: [] };
   for (const f of foods) {
     if (f.date !== date) continue;
+    const slot = f.meal ?? slotForTime(new Date(f.time));
+    if (!t.slots!.includes(slot)) t.slots!.push(slot);
     t.kcal += f.kcal;
     t.protein += f.protein;
     t.carbs += f.carbs;
@@ -103,6 +107,89 @@ export function slotForTime(date = new Date()): MealSlot {
   return 'snack';
 }
 
+// ── Meal rhythm: which meals you actually ate, and what that does to your body ──
+
+export type SlotStatus = 'eaten' | 'skipped' | 'pending';
+export type RhythmLevel = 'well' | 'steady' | 'irregular' | 'unknown';
+
+export interface RhythmSlot {
+  slot: MealSlot;
+  status: SlotStatus;
+  effect: string;
+  /** Contribution to the next day's intensity, e.g. -0.04. */
+  impact: number;
+}
+
+export interface MealRhythm {
+  slots: RhythmSlot[];
+  level: RhythmLevel;
+  value: number;
+  summary: string;
+}
+
+export const MAIN_MEALS: MealSlot[] = ['breakfast', 'lunch', 'dinner'];
+/** Local hour after which a main meal counts as skipped for today. */
+export const MEAL_DEADLINE: Record<MealSlot, number> = { breakfast: 10.5, lunch: 15, dinner: 22, snack: 24 };
+export const REGULAR_MEALS_BONUS = 0.03;
+export const SKIPPED_MEAL_EASE = 0.04;
+
+const MEAL_EFFECT: Record<MealSlot, Record<SlotStatus, string>> = {
+  breakfast: {
+    eaten: 'Energy for the day and morning focus.',
+    skipped: 'Low morning energy: muscles start the day under-fuelled.',
+    pending: 'Eat before 10:30 to fuel the morning.',
+  },
+  lunch: {
+    eaten: 'Fuel for afternoon performance.',
+    skipped: 'Afternoon energy dip and weaker workouts.',
+    pending: 'Eat before 15:00 to avoid an afternoon crash.',
+  },
+  dinner: {
+    eaten: 'Overnight recovery and muscle repair.',
+    skipped: 'Poor overnight recovery: muscles rebuild less.',
+    pending: 'Eat before 22:00 to recover overnight.',
+  },
+  snack: {
+    eaten: 'Steadier blood sugar between meals.',
+    skipped: 'Optional: a protein snack helps recovery.',
+    pending: 'Optional: a protein snack helps recovery.',
+  },
+};
+
+const pctLabel = (n: number) => `${n >= 0 ? '+' : '−'}${Math.round(Math.abs(n) * 100)}%`;
+
+/**
+ * Scores the day's meal pattern. Eating all three main meals means the body is
+ * fuelled and can handle a little more (+3%); each skipped main meal eases
+ * tomorrow's intensity (−4% each) because recovery suffers. For a day still in
+ * progress, a meal only counts as skipped once its time window has passed.
+ */
+export function mealRhythm(eaten: MealSlot[], inProgress = false, now = new Date()): MealRhythm {
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const slots: RhythmSlot[] = MEAL_SLOTS.map(({ slot }) => {
+    const has = eaten.includes(slot);
+    const status: SlotStatus = has ? 'eaten'
+      : slot === 'snack' ? 'pending'
+      : !inProgress || hour >= MEAL_DEADLINE[slot] ? 'skipped' : 'pending';
+    const impact = slot !== 'snack' && status === 'skipped' ? -SKIPPED_MEAL_EASE : 0;
+    return { slot, status, effect: MEAL_EFFECT[slot][status], impact };
+  });
+
+  const skipped = slots.filter((s) => s.status === 'skipped').map((s) => s.slot);
+  const mainEaten = MAIN_MEALS.filter((m) => eaten.includes(m)).length;
+  if (eaten.length === 0) {
+    return { slots, level: 'unknown', value: 0, summary: 'No meals logged yet.' };
+  }
+  if (mainEaten === MAIN_MEALS.length) {
+    return { slots, level: 'well', value: REGULAR_MEALS_BONUS, summary: `All 3 main meals eaten: body well fuelled (${pctLabel(REGULAR_MEALS_BONUS)})` };
+  }
+  if (skipped.length > 0) {
+    const value = -SKIPPED_MEAL_EASE * skipped.length;
+    return { slots, level: 'irregular', value, summary: `Skipped ${skipped.join(' & ')}: recovery suffers, intensity eased (${pctLabel(value)})` };
+  }
+  return { slots, level: 'steady', value: 0, summary: `${mainEaten} of 3 main meals so far (day in progress)` };
+}
+
 export interface MealOption {
   items: FoodPreset[];
   kcal: number;
@@ -116,9 +203,9 @@ export interface SlotPlan extends SlotInfo {
   options: MealOption[];
 }
 
-const MAIN_GROUPS: FoodGroup[] = ['meat', 'seafood', 'dairy_eggs', 'plant_protein', 'supplements'];
+const MAIN_GROUPS: FoodGroup[] = ['meat', 'seafood', 'dairy_eggs', 'plant_protein', 'supplements', 'mixed_dishes'];
 const BASE_GROUPS: FoodGroup[] = ['grains', 'fruit'];
-const SIDE_GROUPS: FoodGroup[] = ['vegetables', 'fruit', 'nuts_fats', 'dairy_eggs', 'plant_protein'];
+const SIDE_GROUPS: FoodGroup[] = ['vegetables', 'fruit', 'nuts_fats', 'dairy_eggs', 'plant_protein', 'soups_stews'];
 
 function sum(items: FoodPreset[]): MealOption {
   return items.reduce<MealOption>(

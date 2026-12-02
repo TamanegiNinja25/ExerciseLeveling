@@ -13,8 +13,12 @@ export type FoodTag = 'whole' | 'processed' | 'sugary';
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type FoodGroup =
   | 'grains' | 'meat' | 'seafood' | 'dairy_eggs' | 'plant_protein' | 'vegetables'
-  | 'fruit' | 'nuts_fats' | 'drinks' | 'snacks_sweets' | 'supplements';
-export type Cuisine = 'home' | 'japanese' | 'asian' | 'western' | 'fast_food' | 'convenience' | 'cafe';
+  | 'fruit' | 'nuts_fats' | 'drinks' | 'snacks_sweets' | 'supplements'
+  // Dish types (complete dishes rather than single ingredients)
+  | 'mixed_dishes' | 'soups_stews' | 'street_food' | 'desserts';
+export type Cuisine =
+  | 'home' | 'filipino' | 'japanese' | 'korean' | 'chinese' | 'thai_viet' | 'indian' | 'asian'
+  | 'mediterranean' | 'italian' | 'mexican' | 'western' | 'fast_food' | 'convenience' | 'cafe';
 
 export interface Profile {
   name: string;
@@ -134,6 +138,24 @@ export interface Settings {
   haptics: boolean;
   /** Blue-flame animations. Optional so older saves default to on. */
   effects?: boolean;
+  /** Notify when a new app version is released (default on). */
+  updateAlerts?: boolean;
+}
+
+export interface UpdateInfo {
+  version: string;
+  url: string;
+  apkUrl: string | null;
+  notes: string;
+  publishedAt: string;
+}
+
+export interface UpdateState {
+  lastCheck: number;
+  latest: UpdateInfo | null;
+  notifiedVersion: string | null;
+  dismissedVersion: string | null;
+  error: string | null;
 }
 
 export interface GameData {
@@ -168,6 +190,8 @@ export interface GameData {
   messages: SystemMessage[];
   lastEvaluated: DateKey | null;
   settings: Settings;
+  /** App update checks (optional: absent on saves from before v1.3). */
+  updates?: UpdateState;
   /** Lifetime reps / distance per exercise id. */
   lifetime: Record<string, number>;
 }
