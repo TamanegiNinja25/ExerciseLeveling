@@ -107,6 +107,8 @@ Each release also includes an **unsigned `.ipa`** and an **iOS Simulator build**
 
 The in-app update notifier works on iOS too. It opens the release page instead of downloading an APK.
 
+📖 **Step-by-step iOS guide** (Sideloadly, AltStore, Developer Mode, updating, troubleshooting): [docs/INSTALL_IOS.md](docs/INSTALL_IOS.md)
+
 > Unless the repository has release-signing secrets configured, release APKs are signed with the standard React Native debug key. That's fine for sideloading and in-place upgrades, but not for the Play Store. See **Release signing** below.
 
 ---
