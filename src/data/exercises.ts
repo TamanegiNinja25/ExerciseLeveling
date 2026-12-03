@@ -386,7 +386,7 @@ export function formatAmount(n: number, unit: Unit): string {
     case 'km':
       return `${n.toFixed(1)} km`;
     case 'min':
-      return `${n} min`;
+      return `${Math.floor(n)} min`;
     case 'sec':
       return n >= 60 ? `${Math.floor(n / 60)}m ${n % 60 ? `${n % 60}s` : ''}`.trim() : `${n}s`;
     default:

@@ -1,22 +1,26 @@
 {
   "name": "exercise-leveling",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-location": "~58.0.24",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.32",
+    "expo-sensors": "~58.0.5",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.15",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -40,6 +44,6 @@
     "prebuild": "expo prebuild --platform android --clean"
   },
   "private": true,
-  "description": "Exercise Leveling — a fitness RPG that turns daily workouts into quests, with calendar-based progressive intensity driven by your diet.",
+  "description": "Exercise Leveling \u2014 a fitness RPG that turns daily workouts into quests, with calendar-based progressive intensity driven by your diet.",
   "license": "MIT"
 }

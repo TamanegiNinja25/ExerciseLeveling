@@ -386,3 +386,78 @@ test('meal plan stays fast with the large food list', () => {
   for (let i = 0; i < 10; i++) buildMealPlan(computeTargets(profile()), 'general', i);
   assert.ok(Date.now() - t0 < 2000, 'meal plan too slow');
 });
+
+// ── v1.5: walk/run detection ───────────────────────────────────────────────
+import { addFixes, classifySegment, creditSteps, emptySession, haversineKm } from '../src/engine/activity';
+import { creditActivity } from '../src/engine/game';
+import { weeklyXp } from '../src/engine/social';
+
+/** A straight line north from Manila: `metersPerFix` apart, `sec` apart. */
+function path(n: number, metersPerFix: number, sec: number, accuracy = 5) {
+  const dLat = metersPerFix / 111_195; // metres per degree of latitude
+  return Array.from({ length: n }, (_, i) => ({ lat: 14.5995 + i * dLat, lon: 120.9842, t: 1_700_000_000_000 + i * sec * 1000, accuracy }));
+}
+
+test('activity: haversine and speed classification', () => {
+  assert.ok(Math.abs(haversineKm({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }) - 111.19) < 0.1);
+  const [a, b] = path(2, 30, 10); // 3 m/s → running
+  assert.equal(classifySegment(a, b).mode, 'run');
+  const [c, d] = path(2, 12, 10); // 1.2 m/s → walking
+  assert.equal(classifySegment(c, d).mode, 'walk');
+  const [e, f] = path(2, 2, 10); // 0.2 m/s → standing
+  assert.equal(classifySegment(e, f).mode, 'still');
+  const [g, h] = path(2, 200, 10); // 20 m/s → car / glitch
+  assert.equal(classifySegment(g, h).mode, 'invalid');
+});
+
+test('activity: GPS session accumulates run km and walk time, ignoring bad fixes', () => {
+  const s = emptySession(0);
+  const run = path(101, 25, 10); // 100 segments × 25 m at 2.5 m/s = 2.5 km running
+  const credit = addFixes(s, run);
+  assert.ok(Math.abs(s.runKm - 2.5) < 0.01, `${s.runKm}`);
+  assert.ok(Math.abs(credit.runKm - 2.5) < 0.01);
+  const last = run[run.length - 1];
+  const walk = path(61, 10, 10).map((p) => ({ ...p, lat: p.lat + (last.lat - 14.5995), t: last.t + 10_000 + (p.t - 1_700_000_000_000) }));
+  addFixes(s, walk); // 60 segments × 10 s at 1 m/s = 10 min walking
+  assert.ok(Math.abs(s.walkSec - 610) < 15, `${s.walkSec}`);
+  const before = s.points;
+  addFixes(s, [{ ...walk[walk.length - 1], t: walk[walk.length - 1].t + 5000, accuracy: 80 }]); // inaccurate fix ignored
+  assert.equal(s.points, before);
+});
+
+test('activity: step cadence decides running vs walking', () => {
+  const run = creditSteps(160 * 5, 300, 175); // 160 spm for 5 min
+  assert.ok(run.runKm > 0.8 && run.walkMin === 0);
+  const walk = creditSteps(100 * 5, 300, 175); // 100 spm
+  assert.equal(walk.runKm, 0);
+  assert.equal(walk.walkMin, 5);
+  assert.deepEqual(creditSteps(20, 300, 175), { runKm: 0, walkMin: 0, km: 0 }); // fidgeting
+});
+
+test('activity: tiny GPS increments fill the Run task without rounding loss', () => {
+  const d = newGame();
+  const run = d.days[START].tasks.find((t) => t.exerciseId === 'run')!;
+  // 400 increments of 5 m = 2.0 km, each far below the 0.01 km task precision.
+  for (let i = 0; i < 400; i++) creditActivity(d, START, { runKm: 0.005, walkMin: 0, km: 0.005 });
+  assert.ok(Math.abs(d.activity![START].runKm - 2) < 1e-6);
+  assert.equal(run.done, Math.min(2, run.done)); // sanity
+  assert.ok(run.done >= 1.99, `run task only got ${run.done}`);
+  assert.ok(run.done >= run.target); // beginner target is ~1 km → task completes
+});
+
+test('activity: walking minutes fill the Walk task on recovery days', () => {
+  const d = newGame({ restDays: [1] }); // START is a Monday → recovery day
+  const walk = d.days[START].tasks.find((t) => t.exerciseId === 'walk')!;
+  for (let i = 0; i < 25; i++) creditActivity(d, START, { runKm: 0, walkMin: 1, km: 0.08 });
+  assert.ok(walk.done >= walk.target);
+  assert.equal(d.days[START].claimed, d.days[START].tasks.every((t) => t.done >= t.target));
+});
+
+test('leaderboard: weekly XP sums the last 7 days and never goes negative', () => {
+  const d = newGame();
+  d.days[START].xpDelta = 100;
+  d.days[addDays(START, -1)] = { ...d.days[START], date: addDays(START, -1), xpDelta: -300 };
+  assert.equal(weeklyXp(d, START), 0);
+  d.days[addDays(START, -2)] = { ...d.days[START], date: addDays(START, -2), xpDelta: 500 };
+  assert.equal(weeklyXp(d, START), 300);
+});

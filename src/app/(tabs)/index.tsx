@@ -238,6 +238,10 @@ export default function Status() {
         <Button label="Progress" icon="camera" variant="ghost" onPress={() => router.push('/progress')} style={{ flex: 1 }} />
         <Button label="Achievements" icon="trophy-variant" variant="ghost" onPress={() => router.push('/achievements')} style={{ flex: 1 }} />
       </View>
+      <View style={[styles.row, { gap: 10 }]}>
+        <Button label="Leaderboard" icon="podium" variant="ghost" onPress={() => router.push('/leaderboard')} style={{ flex: 1 }} />
+        <Button label="Track walk/run" icon="map-marker-path" variant="ghost" onPress={() => router.push('/track')} style={{ flex: 1 }} />
+      </View>
       <Button label="Weekly updates & rank trials" icon="calendar-week" variant="ghost" onPress={() => router.push('/weekly')} />
     </Screen>
   );

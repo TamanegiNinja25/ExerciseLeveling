@@ -33,6 +33,12 @@ export function TaskRow({ task, onChange, locked, penalty }: {
               <Pressable hitSlop={10} onPress={() => router.push(`/exercise/${task.exerciseId}`)} accessibilityLabel={`How to do ${ex.name}`}>
                 <Icon name="help-circle-outline" size={16} color={colors.info} />
               </Pressable>
+              {!locked && (task.exerciseId === 'run' || task.exerciseId === 'walk') && (
+                <Pressable hitSlop={10} onPress={() => router.push('/track')} accessibilityLabel="Track with GPS" style={[styles.row, { gap: 2 }]}>
+                  <Icon name="map-marker-path" size={16} color={colors.success} />
+                  <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>TRACK</Text>
+                </Pressable>
+              )}
             </View>
             {!done && <Muted style={{ fontSize: 12 }}>{ex.cue}</Muted>}
           </View>

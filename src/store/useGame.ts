@@ -6,6 +6,7 @@ import {
   allocateStat,
   completeWorkout,
   createInitialData,
+  creditActivity,
   ensureDay,
   rollover,
   setTaskDone,
@@ -14,7 +15,8 @@ import {
 import { checkAchievements } from '../engine/achievements';
 import { uid } from '../engine/leveling';
 import { migrate, STORE_VERSION } from '../engine/migrate';
-import type { Avatar, FoodEntry, GameData, MealSlot, Profile, Settings, StatKey, UpdateState } from '../engine/types';
+import { addFixes, creditSteps, emptySession, pruneActivity, strideMeters, WALK_STEPS_PER_MIN } from '../engine/activity';
+import type { Avatar, FoodEntry, GameData, GeoPoint, MealSlot, Profile, Settings, SocialState, StatKey, UpdateState } from '../engine/types';
 
 interface Actions {
   onboard: (profile: Omit<Profile, 'createdAt'>) => void;
@@ -38,17 +40,22 @@ interface Actions {
   updateProfile: (p: Partial<Profile>) => void;
   updateSettings: (s: Partial<Settings>) => void;
   setUpdates: (u: Partial<UpdateState>) => void;
+  startTrackingSession: () => void;
+  stopTrackingSession: () => void;
+  recordLocations: (fixes: GeoPoint[]) => void;
+  /** Steps counted while the app is open, over `sec` seconds (Android watcher). */
+  recordSteps: (steps: number, sec: number) => void;
+  /** iOS: total steps today from motion history. */
+  syncHistorySteps: (totalToday: number) => void;
+  setSocial: (s: Partial<SocialState>) => void;
   resetAll: () => void;
 }
 
 export type GameStore = GameData & Actions;
 
-/** Pull just the data fields so engine functions never see store actions. */
+/** Pull just the data fields (everything that isn't an action) for engine functions and persistence. */
 function dataOf(s: GameStore): GameData {
-  const { onboard, runRollover, setTask, finishWorkout, allocate, addFood, logMeal, removeFood, addWater, logWeight,
-    addPhoto, removePhoto, markMessagesRead, setAvatar, setTitle, updateProfile, updateSettings, setUpdates, resetAll,
-    ...data } = s;
-  return data;
+  return Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v !== 'function')) as unknown as GameData;
 }
 
 export const useGame = create<GameStore>()(
@@ -124,8 +131,41 @@ export const useGame = create<GameStore>()(
             const base: UpdateState = { lastCheck: 0, latest: null, notifiedVersion: null, dismissedVersion: null, error: null };
             d.updates = { ...base, ...d.updates, ...u };
           }),
+        startTrackingSession: () => mutate((d) => void (d.tracking = emptySession(Date.now()))),
+        stopTrackingSession: () => mutate((d) => void (d.tracking = null)),
+        recordLocations: (fixes) =>
+          mutate((d) => {
+            if (!d.tracking || fixes.length === 0) return;
+            const credit = addFixes(d.tracking, [...fixes].sort((a, b) => a.t - b.t));
+            creditActivity(d, todayKey(), credit);
+          }),
+        recordSteps: (steps, sec) =>
+          mutate((d) => {
+            if (steps <= 0 || !d.profile) return;
+            // During a GPS session, distance comes from GPS; steps are only counted.
+            const credit = d.tracking ? { runKm: 0, walkMin: 0, km: 0 } : creditSteps(steps, sec, d.profile.heightCm);
+            creditActivity(d, todayKey(), { ...credit, steps });
+            pruneActivity(d, todayKey());
+          }),
+        syncHistorySteps: (total) =>
+          mutate((d) => {
+            if (!d.profile) return;
+            const today = todayKey();
+            const day = ((d.activity ??= {})[today] ??= { steps: 0, walkMin: 0, runKm: 0, km: 0 });
+            const delta = total - (day.historySteps ?? 0);
+            if (delta <= 0) return;
+            day.historySteps = total;
+            // Motion history has no cadence, so it counts as walking time.
+            const walk = d.tracking ? 0 : delta / WALK_STEPS_PER_MIN;
+            creditActivity(d, today, { runKm: 0, walkMin: walk, km: (delta * strideMeters(d.profile.heightCm, false)) / 1000, steps: delta });
+          }),
+        setSocial: (u) =>
+          mutate((d) => {
+            const base: SocialState = { playerId: '', secret: '', nickname: '', joined: false, lastSubmit: 0, lastError: null };
+            d.social = { ...base, ...d.social, ...u };
+          }),
         // Keep update bookkeeping across a progress reset so we don't re-notify.
-        resetAll: () => set({ ...createInitialData(), updates: get().updates }),
+        resetAll: () => set({ ...createInitialData(), updates: get().updates, social: get().social, tracking: null, activity: {} }),
       };
     },
     {

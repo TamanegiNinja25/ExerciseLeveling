@@ -7,6 +7,8 @@ import { msUntilMidnight } from '@/engine/dates';
 import { scheduleReminders } from '@/notifications';
 import { useGame, waitForHydration } from '@/store/useGame';
 import { colors } from '@/theme';
+import { syncScore } from '@/leaderboard';
+import { reconcileTracking, usePassiveSteps } from '@/tracking'; // also registers the background GPS task
 import { checkForUpdates } from '@/updates';
 
 const navTheme = {
@@ -29,10 +31,13 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready) return;
     void checkForUpdates();
+    void reconcileTracking();
+    void syncScore();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
         useGame.getState().runRollover();
         void checkForUpdates(); // throttled to once every 6 hours
+        void syncScore(); // leaderboard, throttled to every 10 minutes
       }
     });
     // Tapping an "update available" notification opens the release page.
@@ -58,6 +63,7 @@ export default function RootLayout() {
   // Keep scheduled reminders in sync with profile + settings.
   const profile = useGame((s) => s.profile);
   const settings = useGame((s) => s.settings);
+  usePassiveSteps(ready && !!settings.autoActivity);
   useEffect(() => {
     if (!ready || !profile) return;
     void scheduleReminders({
@@ -99,6 +105,8 @@ export default function RootLayout() {
         <Stack.Screen name="messages" options={{ title: 'System Log' }} />
         <Stack.Screen name="exercise/[id]" options={{ title: 'Tutorial' }} />
         <Stack.Screen name="weekly" options={{ title: 'Weekly Updates' }} />
+        <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
+        <Stack.Screen name="track" options={{ title: 'Walk / Run Tracker' }} />
       </Stack>
     </ThemeProvider>
   );

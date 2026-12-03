@@ -41,6 +41,17 @@ A fitness RPG for Android that turns real workouts into daily quests, with a cal
 - **Streaks, achievements & titles**: 20 achievements, each worth a bonus point, and unlockable titles to show under your name.
 - **System log**: level-ups, rank-ups, penalties and achievements, each delivered as a notice.
 
+### 🏆 Leaderboard (opt-in)
+- Compete on **All-time XP** or **This week** (XP gained over the last 7 days after penalties, i.e. who's improving most).
+- Joining is optional: pick a public nickname. Only **nickname, level, rank, total XP, streaks and weekly XP** are shared. Food logs, photos, weight and body data never leave the phone.
+- Progress syncs automatically (on launch and when you reopen the app, at most every 10 minutes). You can leave at any time and your entry is deleted.
+- Backend: a Supabase table that anyone can read. Writes go only through a function that checks the device's secret (no sign-in needed); see [`supabase/migrations`](supabase/migrations).
+
+### 👟 Walk / run tracking
+- **Track walk/run** (Status screen, or **TRACK** on the Run/Walk task): GPS measures distance and speed and keeps going with the screen off (Android shows a "Tracking your walk / run" notification). Moving faster than **6.5 km/h** counts as running and fills the **Run (km)** bar; slower movement counts as walking and fills the **Walk (min)** bar.
+- **Auto-detect walking & running:** counts steps with the phone's motion sensor. 130+ steps/min is running (distance from a stride estimated from your height) and 60+ is walking. On **iPhone** it also reads the day's step history, so walks count even while the app is closed. On **Android**, steps are only reported while the app is open, so start a tracked session for walks with the phone in your pocket.
+- GPS points and step counts stay on the device.
+
 ### Training
 - **18 ranked workouts (E → S)** for bodyweight, dumbbells or a full gym. You can attempt workouts up to one rank above your own.
 - **Exercise levels**: 60 exercises arranged in six category ladders (**Push, Pull, Core, Legs, Cardio, Mobility**), each from **Level 1 Foundation** to **Level 6 Master**, e.g. wall push-up → incline → push-up → diamond → archer → pseudo-planche. Your rank unlocks higher levels (E: 1–2, D: 3, C: 4, B: 5, A/S: 6).

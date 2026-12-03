@@ -141,6 +141,48 @@ export interface Settings {
   effects?: boolean;
   /** Notify when a new app version is released (default on). */
   updateAlerts?: boolean;
+  /** Count steps to auto-fill Run/Walk tasks (needs motion permission). */
+  autoActivity?: boolean;
+}
+
+export interface GeoPoint {
+  lat: number;
+  lon: number;
+  /** Epoch ms. */
+  t: number;
+  accuracy?: number;
+}
+
+export interface TrackingSession {
+  startedAt: number;
+  last: GeoPoint | null;
+  km: number;
+  runKm: number;
+  walkSec: number;
+  movingSec: number;
+  points: number;
+}
+
+export interface DayActivity {
+  steps: number;
+  walkMin: number;
+  runKm: number;
+  km: number;
+  /** iOS: steps already read from motion history today. */
+  historySteps?: number;
+  /** Portions of runKm / walkMin already added to the quest (avoids rounding loss). */
+  creditedRunKm?: number;
+  creditedWalkMin?: number;
+}
+
+export interface SocialState {
+  playerId: string;
+  /** Device secret proving ownership of the leaderboard entry (never shown). */
+  secret: string;
+  nickname: string;
+  joined: boolean;
+  lastSubmit: number;
+  lastError: string | null;
 }
 
 export interface UpdateInfo {
@@ -195,6 +237,12 @@ export interface GameData {
   settings: Settings;
   /** App update checks (optional: absent on saves from before v1.3). */
   updates?: UpdateState;
+  /** Steps, walking minutes and running km per day (from v1.5). */
+  activity?: Record<DateKey, DayActivity>;
+  /** Active GPS walk/run session, if any. */
+  tracking?: TrackingSession | null;
+  /** Online leaderboard membership (opt-in). */
+  social?: SocialState;
   /** Lifetime reps / distance per exercise id. */
   lifetime: Record<string, number>;
 }

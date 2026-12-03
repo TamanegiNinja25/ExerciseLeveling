@@ -193,7 +193,7 @@ export function setTaskDone(d: GameData, date: DateKey, taskId: string, done: nu
   if (!rec || rec.evaluated) return;
   const task = rec.tasks.find((t) => t.id === taskId) ?? rec.penaltyTasks.find((t) => t.id === taskId);
   if (!task) return;
-  const next = Math.max(0, Math.round(done * 10) / 10);
+  const next = Math.max(0, Math.round(done * 100) / 100);
   d.lifetime[task.exerciseId] = Math.max(0, (d.lifetime[task.exerciseId] ?? 0) + (next - task.done));
   task.done = next;
   if (!rec.isRest && taskCompletion(rec.tasks) >= 0.5) milestone(d, rec, 'half', 1, "Halfway through today's quest.");
@@ -233,6 +233,39 @@ export function completeWorkout(
   claimIfComplete(d, rec);
   checkAchievements(d, date);
   return xp;
+}
+
+/**
+ * Adds progress to today's task for `exerciseId` (e.g. GPS distance to "run").
+ * Goes through setTaskDone so claims, XP, milestones and lifetime totals apply.
+ */
+export function addTaskProgress(d: GameData, date: DateKey, exerciseId: string, amount: number): void {
+  if (amount <= 0) return;
+  const rec = ensureDay(d, date);
+  const task = rec && !rec.evaluated ? rec.tasks.find((t) => t.exerciseId === exerciseId && t.done < t.target)
+    ?? rec.tasks.find((t) => t.exerciseId === exerciseId) : undefined;
+  if (task) setTaskDone(d, date, task.id, task.done + amount);
+  else d.lifetime[exerciseId] = (d.lifetime[exerciseId] ?? 0) + amount;
+}
+
+/** Credits detected running distance and walking time to today's quest and activity log. */
+export function creditActivity(d: GameData, date: DateKey, c: { runKm: number; walkMin: number; km: number; steps?: number }): void {
+  const day = (d.activity ??= {})[date] ??= { steps: 0, walkMin: 0, runKm: 0, km: 0 };
+  day.runKm = Math.round((day.runKm + c.runKm) * 1000) / 1000;
+  day.walkMin = Math.round((day.walkMin + c.walkMin) * 100) / 100;
+  day.km = Math.round((day.km + c.km) * 1000) / 1000;
+  day.steps += c.steps ?? 0;
+  // GPS adds a few metres at a time; credit only whole hundredths so nothing is rounded away.
+  const runDue = Math.floor((day.runKm - (day.creditedRunKm ?? 0)) * 100) / 100;
+  if (runDue >= 0.01) {
+    addTaskProgress(d, date, 'run', runDue);
+    day.creditedRunKm = Math.round(((day.creditedRunKm ?? 0) + runDue) * 100) / 100;
+  }
+  const walkDue = Math.floor((day.walkMin - (day.creditedWalkMin ?? 0)) * 10) / 10;
+  if (walkDue >= 0.1) {
+    addTaskProgress(d, date, 'walk', walkDue);
+    day.creditedWalkMin = Math.round(((day.creditedWalkMin ?? 0) + walkDue) * 10) / 10;
+  }
 }
 
 export function allocateStat(d: GameData, stat: StatKey): void {

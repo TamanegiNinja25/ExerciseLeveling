@@ -1,25 +1,16 @@
-## Exercise Leveling v1.4.0: 700+ dishes & iOS
+## Exercise Leveling v1.5.0: leaderboard & walk/run tracking
 
-### 🍽️ 719 foods and dishes
-Nearly three times as many choices, for every meal:
-- **Breakfast 180+ · Lunch 400+ · Dinner 350+ · Snacks 280+**
-- Many more **Filipino** dishes: more silog meals, bicol express, humba, pancit malabon, lomi, batchoy, sinigang na bangus, kakanin (biko, sapin-sapin, kutsinta, palitaw), street food (tokneneng, kamote cue, betamax) and local fruit.
-- New and expanded cuisines: Japanese, Korean, Chinese & Taiwanese, Thai, Vietnamese, **Indonesian & Malaysian**, Indian, **Middle Eastern**, Mediterranean, **African**, Italian, Mexican, **Latin American**, Western brunch & dinners, fast food, and everyday staples, fruit, snacks and drinks.
-- The meal planner and food search stay fast with the bigger list.
+### 🏆 Leaderboard
+- See who's competing and who's improving: **All-time XP** and **This week** (XP gained in the last 7 days).
+- **Opt-in with a nickname.** Only your nickname, level, rank, XP and streaks are shared. Food, photos, weight and body data never leave your phone.
+- Syncs automatically. Leave at any time and your entry is removed.
+- Open it from **Status → Leaderboard**.
 
-### 🍎 iOS support
-The app now runs on **iPhone and iPad (iOS 16.4+)**. On iPhone, the keyboard no longer covers text fields, and update alerts open this release page.
-
-**How to install on iPhone / iPad** (no App Store needed):
-1. Download **`ExerciseLeveling-v1.4.0-ios-unsigned.ipa`** below. The iOS files are attached a little after the APK, because the iOS build takes longer.
-2. On a Windows PC or Mac, install **[Sideloadly](https://sideloadly.io)**. On Windows, also install iTunes and iCloud from Apple's site.
-3. Connect the iPhone by USB, tap **Trust This Computer**, drag the `.ipa` into Sideloadly, enter your **Apple ID**, and press **Start**.
-4. On the iPhone: **Settings → General → VPN & Device Management → Trust** your Apple ID, then turn on **Settings → Privacy & Security → Developer Mode** and restart.
-5. Open Exercise Leveling and allow notifications.
-
-With a free Apple ID the app must be refreshed every **7 days** (AltStore can do it automatically over Wi-Fi). To **update**, install the new `.ipa` the same way with the same Apple ID. Don't delete the app first, and your progress is kept.
-📖 Full guide (AltStore, Simulator, signed builds, troubleshooting): [docs/INSTALL_IOS.md](https://github.com/TamanegiNinja25/ExerciseLeveling/blob/main/docs/INSTALL_IOS.md)
-🖥️ Mac developers: `ExerciseLeveling-v1.4.0-ios-simulator.zip` runs in the iOS Simulator.
+### 👟 Walk / run tracking
+- **Track walk/run** measures distance with GPS, even with the screen off. Running (faster than 6.5 km/h) fills your **Run** bar automatically; walking fills your **Walk** bar.
+- Tap **TRACK** on the Run or Walk task in today's quest, or use **Status → Track walk/run**.
+- **Auto-detect walking & running** (optional) counts your steps. On iPhone it also counts walks while the app is closed; on Android it counts while the app is open.
+- New permissions are requested only when you use these features: location (while tracking) and motion/physical activity (for step counting).
 
 ### Upgrading
-Android: installs over v1.3.x and keeps your progress. iOS: first install with Sideloadly or AltStore (steps above).
+Installs over v1.4.0 and keeps all your progress. iPhone: install the new `.ipa` with Sideloadly/AltStore using the same Apple ID (see [docs/INSTALL_IOS.md](https://github.com/TamanegiNinja25/ExerciseLeveling/blob/main/docs/INSTALL_IOS.md)).
