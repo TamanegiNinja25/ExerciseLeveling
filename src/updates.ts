@@ -5,7 +5,7 @@
  * per version.
  */
 import Constants from 'expo-constants';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { isNewer, plainNotes } from './engine/version';
 import type { UpdateInfo, UpdateState } from './engine/types';
 import { notifyUpdate } from './notifications';
@@ -27,11 +27,12 @@ export async function fetchLatestRelease(): Promise<UpdateInfo> {
     published_at: string;
     assets?: { name: string; browser_download_url: string }[];
   };
-  const apk = j.assets?.find((a) => a.name.toLowerCase().endsWith('.apk'));
+  const asset = (ext: string) => j.assets?.find((a) => a.name.toLowerCase().endsWith(ext))?.browser_download_url ?? null;
   return {
     version: String(j.tag_name).replace(/^v/i, ''),
     url: j.html_url,
-    apkUrl: apk?.browser_download_url ?? null,
+    apkUrl: asset('.apk'),
+    ipaUrl: asset('.ipa'),
     notes: plainNotes(j.body ?? ''),
     publishedAt: j.published_at,
   };
@@ -69,7 +70,19 @@ export function checkForUpdates(force = false): Promise<void> {
   return inFlight;
 }
 
-/** Opens the APK download (or the release page if no APK is attached). */
+/**
+ * Android: opens the APK download directly. iOS can't install files from the
+ * browser, so it opens the release page, which links the .ipa for AltStore /
+ * Sideloadly and explains how to re-sideload.
+ */
 export function openUpdate(info: UpdateInfo): void {
-  void Linking.openURL(info.apkUrl ?? info.url);
+  const target = Platform.OS === 'android' ? info.apkUrl ?? info.url : info.url;
+  void Linking.openURL(target);
 }
+
+/** Platform-appropriate wording for how an update gets installed. */
+export const UPDATE_HOW_TO = Platform.select({
+  ios: 'Re-sideload it with AltStore or Sideloadly using the same Apple ID to keep your progress.',
+  default: 'It installs over your current app and keeps your progress.',
+});
+export const UPDATE_ACTION = Platform.select({ ios: 'Open release', default: 'Download' });

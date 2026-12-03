@@ -18,7 +18,8 @@ export type FoodGroup =
   | 'mixed_dishes' | 'soups_stews' | 'street_food' | 'desserts';
 export type Cuisine =
   | 'home' | 'filipino' | 'japanese' | 'korean' | 'chinese' | 'thai_viet' | 'indian' | 'asian'
-  | 'mediterranean' | 'italian' | 'mexican' | 'western' | 'fast_food' | 'convenience' | 'cafe';
+  | 'southeast_asian' | 'mediterranean' | 'middle_eastern' | 'african' | 'italian' | 'mexican'
+  | 'latin_american' | 'western' | 'fast_food' | 'convenience' | 'cafe';
 
 export interface Profile {
   name: string;
@@ -146,6 +147,8 @@ export interface UpdateInfo {
   version: string;
   url: string;
   apkUrl: string | null;
+  /** Unsigned iOS build for sideloading (absent on releases before v1.4). */
+  ipaUrl?: string | null;
   notes: string;
   publishedAt: string;
 }

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { APP_VERSION, availableUpdate, checkForUpdates, openUpdate } from '@/updates';
-import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Switch, Text, TextInput, View, Platform } from 'react-native';
 import { Avatar, Button, Chip, Icon, Label, Muted, Panel, Screen, Stepper, styles } from '@/components/ui';
 import { WEEKDAY_SHORT } from '@/engine/dates';
 import { GOAL_LABEL } from '@/engine/nutrition';
@@ -154,7 +154,7 @@ export default function Settings() {
             }}
             style={{ flex: 1 }}
           />
-          {update && <Button small label={`Get v${update.version}`} icon="download" variant="success" onPress={() => openUpdate(update)} style={{ flex: 1 }} />}
+          {update && <Button small label={Platform.OS === 'ios' ? `View v${update.version}` : `Get v${update.version}`} icon={Platform.OS === 'ios' ? 'open-in-new' : 'download'} variant="success" onPress={() => openUpdate(update)} style={{ flex: 1 }} />}
         </View>
         <Toggle label="Notify me about new versions" value={g.settings.updateAlerts !== false} onChange={(v) => g.updateSettings({ updateAlerts: v })} />
       </Panel>

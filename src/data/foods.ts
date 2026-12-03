@@ -1,4 +1,10 @@
 import type { Cuisine, FoodGroup, FoodTag, MealSlot } from '../engine/types';
+import { EAST_ASIA } from './dishes/east_asia';
+import { FILIPINO } from './dishes/filipino';
+import { SOUTH_SOUTHEAST_ASIA } from './dishes/south_southeast_asia';
+import { STAPLES } from './dishes/staples';
+import type { Row } from './dishes/types';
+import { WORLD } from './dishes/world';
 
 export interface FoodPreset {
   name: string;
@@ -46,10 +52,14 @@ export const CUISINE_LABEL: Record<Cuisine, string> = {
   chinese: 'Chinese',
   thai_viet: 'Thai & Vietnamese',
   indian: 'Indian',
+  southeast_asian: 'Indonesian & Malaysian',
   asian: 'Other Asian',
   mediterranean: 'Mediterranean',
+  middle_eastern: 'Middle Eastern',
+  african: 'African',
   italian: 'Italian',
   mexican: 'Mexican',
+  latin_american: 'Latin American',
   western: 'Western',
   fast_food: 'Fast food',
   convenience: 'Convenience store',
@@ -58,7 +68,6 @@ export const CUISINE_LABEL: Record<Cuisine, string> = {
 
 export const MEAL_LETTER: Record<string, MealSlot> = { B: 'breakfast', L: 'lunch', D: 'dinner', S: 'snack' };
 
-type Row = [name: string, kcal: number, protein: number, carbs: number, fat: number, tag: FoodTag, group: FoodGroup, cuisine: Cuisine, meals: string];
 
 // prettier-ignore
 const ROWS: Row[] = [
@@ -333,7 +342,10 @@ const ROWS: Row[] = [
   ['Hot dog', 300, 11, 24, 18, 'processed', 'meat', 'fast_food', 'LS'],
 ];
 
-export const FOOD_PRESETS: FoodPreset[] = ROWS.map(([name, kcal, protein, carbs, fat, tag, group, cuisine, meals]) => ({
+/** Core list above plus the regional dish collections in ./dishes. */
+const ALL_ROWS: Row[] = [...ROWS, ...FILIPINO, ...EAST_ASIA, ...SOUTH_SOUTHEAST_ASIA, ...WORLD, ...STAPLES];
+
+export const FOOD_PRESETS: FoodPreset[] = ALL_ROWS.map(([name, kcal, protein, carbs, fat, tag, group, cuisine, meals]) => ({
   name, kcal, protein, carbs, fat, tag, group, cuisine,
   meals: meals.split('').map((l) => MEAL_LETTER[l]),
 }));

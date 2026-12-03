@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, Icon, Label, Muted, Panel, ProgressBar, Screen, styles, tap } from '@/components/ui';
 import { CUISINE_LABEL, FOOD_PRESETS, GROUP_INFO, TAG_LABEL, type FoodPreset } from '@/data/foods';
@@ -12,6 +12,8 @@ import { colors } from '@/theme';
 
 const TAG_COLOR: Record<FoodTag, string> = { whole: colors.success, processed: colors.accent, sugary: colors.danger };
 const SERVINGS = [0.5, 1, 1.5, 2];
+/** Rendering hundreds of rows at once is slow on phones; filters narrow the rest. */
+const MAX_RESULTS = 80;
 const STATUS_COLOR: Record<SlotStatus, string> = { eaten: colors.success, skipped: colors.danger, pending: colors.faint };
 const slotLabel = (s: MealSlot) => MEAL_SLOTS.find((m) => m.slot === s)!.label;
 
@@ -87,7 +89,8 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '900' }}>Log food</Text>
           <Pressable onPress={onClose} hitSlop={10}><Icon name="close" size={26} /></Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 10 }} keyboardShouldPersistTaps="handled" stickyHeaderIndices={[0]}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 10 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" stickyHeaderIndices={[0]}>
           <View style={{ backgroundColor: colors.bg, gap: 8, paddingBottom: 6 }}>
             <Label>Meal</Label>
             <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
@@ -153,8 +156,10 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
             </Panel>
           )}
 
-          <Muted style={{ fontSize: 12 }}>{results.length} foods · tap to add to {slotLabel(slot)}{servings !== 1 ? ` (×${servings})` : ''}</Muted>
-          {results.map((f) => (
+          <Muted style={{ fontSize: 12 }}>
+            {results.length} foods{results.length > MAX_RESULTS ? ` · showing ${MAX_RESULTS}, search or filter to narrow` : ''} · tap to add to {slotLabel(slot)}{servings !== 1 ? ` (×${servings})` : ''}
+          </Muted>
+          {results.slice(0, MAX_RESULTS).map((f) => (
             <Pressable key={f.name} onPress={() => addPreset(f)}>
               <View style={[styles.row, { gap: 10, backgroundColor: colors.panel, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12 }]}>
                 <Icon name={GROUP_INFO[f.group].icon} size={20} color={TAG_COLOR[f.tag]} />
@@ -169,6 +174,7 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
             </Pressable>
           ))}
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );

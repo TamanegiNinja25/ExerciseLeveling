@@ -357,7 +357,7 @@ test('foods: Filipino and other dish categories are present and valid', () => {
   }
   for (const c of Object.keys(CUISINE_LABEL)) assert.ok(FOOD_PRESETS.some((f) => f.cuisine === c), `no foods for cuisine ${c}`);
   for (const g of Object.keys(GROUP_INFO)) assert.ok(FOOD_PRESETS.some((f) => f.group === g), `no foods in group ${g}`);
-  assert.ok(FOOD_PRESETS.length >= 240);
+  assert.ok(FOOD_PRESETS.length >= 500, `only ${FOOD_PRESETS.length} foods`);
 });
 
 test('version compare and release notes formatting', () => {
@@ -367,4 +367,22 @@ test('version compare and release notes formatting', () => {
   assert.ok(isNewer('1.3.0', '1.2.0'));
   assert.ok(!isNewer('1.2.0', '1.2.0'));
   assert.equal(plainNotes('## Title\n**Bold** and `code` [link](http://x)'), 'Title\nBold and code link');
+});
+
+test('foods: 500+ dishes with deep choice for every meal', () => {
+  assert.ok(FOOD_PRESETS.length >= 500 && FOOD_PRESETS.length <= 1000);
+  for (const meal of ['breakfast', 'lunch', 'dinner', 'snack'] as const) {
+    assert.ok(FOOD_PRESETS.filter((f) => f.meals.includes(meal)).length >= 150, `few ${meal} foods`);
+  }
+  for (const f of FOOD_PRESETS) {
+    assert.ok(f.kcal >= 0 && f.protein >= 0 && f.carbs >= 0 && f.fat >= 0, f.name);
+    // Macros shouldn't wildly exceed the stated calories (4/4/9 kcal per gram, with slack for fibre and rounding).
+    assert.ok(f.protein * 4 + f.carbs * 4 + f.fat * 9 <= f.kcal * 1.35 + 20, `macros too high: ${f.name}`);
+  }
+});
+
+test('meal plan stays fast with the large food list', () => {
+  const t0 = Date.now();
+  for (let i = 0; i < 10; i++) buildMealPlan(computeTargets(profile()), 'general', i);
+  assert.ok(Date.now() - t0 < 2000, 'meal plan too slow');
 });

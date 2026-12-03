@@ -9,7 +9,7 @@ A fitness RPG for Android that turns real workouts into daily quests, with a cal
 
 <p align="center">
   <a href="https://github.com/TamanegiNinja25/ExerciseLeveling/releases/latest"><img alt="Download APK" src="https://img.shields.io/github/v/release/TamanegiNinja25/ExerciseLeveling?label=Download%20APK&color=8B5CF6"></a>
-  <a href="https://github.com/TamanegiNinja25/ExerciseLeveling/actions/workflows/android.yml"><img alt="Build" src="https://github.com/TamanegiNinja25/ExerciseLeveling/actions/workflows/android.yml/badge.svg"></a>
+  <a href="https://github.com/TamanegiNinja25/ExerciseLeveling/actions/workflows/build.yml"><img alt="Build" src="https://github.com/TamanegiNinja25/ExerciseLeveling/actions/workflows/build.yml/badge.svg"></a>
   <img alt="License" src="https://img.shields.io/badge/license-MIT-F59E0B">
   <img alt="Expo SDK" src="https://img.shields.io/badge/Expo%20SDK-58-0B0D14">
 </p>
@@ -69,7 +69,7 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 ### Nutrition ("Fuel")
 - Personal **calorie, macro and water targets** (Mifflin–St Jeor BMR × activity × goal).
-- **245 built-in foods** in **15 groups**: 8 nutrient groups (grains, meat, seafood, eggs & dairy, plant protein, vegetables, fruit, nuts & fats), 4 dish types (rice & mixed dishes, soups & stews, street food, desserts & kakanin), and snacks, drinks and supplements. They span **15 cuisines**, including a full **Filipino** menu (tocino, tocilog, tapsilog, longsilog, pork sisig, adobo, sinigang, kare-kare, lechon kawali, pancit, lumpia, kwek-kwek, halo-halo, leche flan…) plus Japanese, Korean, Chinese, Thai & Vietnamese, Indian, Mediterranean, Italian, Mexican, Western, fast food, convenience store and café. You can also add custom entries.
+- **719 built-in foods and dishes** for breakfast (180+), lunch (400+), dinner (350+) and snacks (280+), in **15 groups**: 8 nutrient groups (grains, meat, seafood, eggs & dairy, plant protein, vegetables, fruit, nuts & fats), 4 dish types (rice & mixed dishes, soups & stews, street food, desserts & kakanin), and snacks, drinks and supplements. They span **19 cuisines**: a deep **Filipino** menu (silog meals, tocino, pork sisig, adobo, sinigang, kare-kare, bicol express, pancit, lumpia, kakanin, street food…) plus Japanese, Korean, Chinese, Thai & Vietnamese, Indonesian & Malaysian, Indian, Middle Eastern, Mediterranean, African, Italian, Mexican, Latin American, Western, fast food, convenience store and café. You can also add custom entries.
 - **Food log by time of day**: Breakfast / Lunch / Dinner / Snack, each with its calorie target. Pick servings (×0.5–×2), filter by group, category or "suits this meal", and see a **food-group coverage** check for the day.
 - **Meal plan by time of day**: for each meal, 3 options built from the food database to hit that meal's share of your calories, biased toward your goal (protein-forward for fat loss and muscle, carb-forward for endurance). **Shuffle** for new ideas or **log a whole option** in one tap.
 - **Meal rhythm & body impact**: the app tracks which of breakfast, lunch, dinner and snack you actually ate. All three main meals means the body is well fuelled (**+3%** tomorrow). Each skipped main meal means recovery suffers, so tomorrow's intensity is eased (**−4%** each). Each meal shows its effect on your body (morning energy, afternoon performance, overnight recovery, steady blood sugar). For today, a meal only counts as skipped once its time window has passed.
@@ -90,11 +90,22 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 ---
 
-## 📲 Install (Android)
+## 📲 Install
+
+### Android
 
 1. Open the **[latest release](https://github.com/TamanegiNinja25/ExerciseLeveling/releases/latest)** and download `ExerciseLeveling-vX.Y.Z.apk`.
 2. On your phone, allow **Install unknown apps** for your browser or file manager.
 3. Open the APK and install it. Android 7.0+ is supported (arm64, armv7, x86_64).
+
+### iOS (iPhone & iPad, iOS 16.4+)
+Each release also includes an **unsigned `.ipa`** and an **iOS Simulator build**:
+
+- **iPhone / iPad (sideloading):** download `ExerciseLeveling-vX.Y.Z-ios-unsigned.ipa` and install it with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io). They sign it with your own Apple ID. With a free Apple ID the app must be refreshed every 7 days. Re-sideload new versions with the same Apple ID to keep your progress.
+- **iOS Simulator (Mac):** unzip `ExerciseLeveling-vX.Y.Z-ios-simulator.zip` and drag the `.app` onto a running simulator.
+- **Signed builds / TestFlight:** with an Apple Developer account, run `npx eas-cli@latest build -p ios --profile production` (config in [`eas.json`](eas.json)).
+
+The in-app update notifier works on iOS too. It opens the release page instead of downloading an APK.
 
 > Unless the repository has release-signing secrets configured, release APKs are signed with the standard React Native debug key. That's fine for sideloading and in-place upgrades, but not for the Play Store. See **Release signing** below.
 
@@ -104,7 +115,7 @@ intensity = clamp( base × (1 + diet) + penalty , 0.5 , 3.0 )
 
 **Stack:** Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · TypeScript · Zustand (persisted to AsyncStorage) · expo-notifications · expo-image-picker · expo-file-system
 
-**Requirements:** Node **22.13+**, plus JDK 17 and the Android SDK if you build natively.
+**Requirements:** Node **22.13+**. For native builds: JDK 17 and the Android SDK (Android), or a Mac with **Xcode 26.4+** (iOS).
 
 ```bash
 npm install
@@ -148,7 +159,7 @@ scripts/configure-signing.mjs   Optional CI release signing
 
 ### CI / Releases
 
-[`.github/workflows/android.yml`](.github/workflows/android.yml) typechecks, tests, and builds the APK on every push and PR, uploading it as a workflow artifact. **Pushing a `v*` tag** publishes a GitHub Release with the APK attached:
+[`.github/workflows/build.yml`](.github/workflows/build.yml) typechecks and tests, then builds the **Android APK** (Ubuntu) and the **iOS unsigned IPA + simulator app** (macOS, Xcode 26) on every push and PR, uploading them as workflow artifacts. **Pushing a `v*` tag** publishes a GitHub Release with all of them attached. The release still goes out if only the iOS build fails:
 
 ```bash
 git tag v1.0.1 && git push origin v1.0.1

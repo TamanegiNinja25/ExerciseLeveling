@@ -226,6 +226,28 @@ function score(o: MealOption, target: number, goal: Goal): number {
   return s;
 }
 
+/** Max candidates per role: 24 × 14 × 20 ≈ 6,700 combinations per meal. */
+const POOL_CAP = { main: 24, base: 14, side: 20 };
+
+/** Deterministic Fisher–Yates shuffle (mulberry32 PRNG) and take the first `n`. */
+function sample<T>(items: T[], n: number, seed: number): T[] {
+  if (items.length <= n) return items;
+  let a = (seed * 2654435761) >>> 0 || 1;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
+
 /**
  * Builds 3 meal options per time of day from the food database, sized to that
  * meal's share of the calorie target and biased toward the goal. `seed`
@@ -234,10 +256,13 @@ function score(o: MealOption, target: number, goal: Goal): number {
 export function buildMealPlan(targets: Targets, goal: Goal, seed = 0): SlotPlan[] {
   return MEAL_SLOTS.map((info) => {
     const target = Math.round(targets.kcal * SLOT_SHARE[goal][info.slot]);
-    const pool = FOOD_PRESETS.filter((f) => f.meals.includes(info.slot) && f.tag !== 'sugary' && f.kcal > 0);
-    const mains = pool.filter((f) => MAIN_GROUPS.includes(f.group));
-    const bases = pool.filter((f) => BASE_GROUPS.includes(f.group));
-    const sides = pool.filter((f) => SIDE_GROUPS.includes(f.group));
+    // With hundreds of foods, trying every combination is too slow on a phone, so
+    // each role uses a seeded sample; the seed (day number + shuffles) rotates it.
+    const slotSeed = seed * 4 + MEAL_SLOTS.findIndex((m) => m.slot === info.slot);
+    const pool = sample(FOOD_PRESETS.filter((f) => f.meals.includes(info.slot) && f.tag !== 'sugary' && f.kcal > 0), 60, slotSeed);
+    const mains = sample(pool.filter((f) => MAIN_GROUPS.includes(f.group)), POOL_CAP.main, slotSeed + 1);
+    const bases = sample(pool.filter((f) => BASE_GROUPS.includes(f.group)), POOL_CAP.base, slotSeed + 2);
+    const sides = sample(pool.filter((f) => SIDE_GROUPS.includes(f.group)), POOL_CAP.side, slotSeed + 3);
 
     const combos: MealOption[] = [];
     if (info.slot === 'snack') {

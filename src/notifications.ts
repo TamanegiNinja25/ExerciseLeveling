@@ -43,7 +43,9 @@ export async function notifyUpdate(version: string, current: string, url: string
     await Notifications.scheduleNotificationAsync({
       content: {
         title: `⬆️ Exercise Leveling v${version} is available`,
-        body: `You have v${current}. Tap to see what's new and download the update.`,
+        body: Platform.OS === 'ios'
+          ? `You have v${current}. Tap to see what's new and get the iOS build.`
+          : `You have v${current}. Tap to see what's new and download the update.`,
         data: { url, kind: 'update' },
       },
       trigger: Platform.OS === 'android' ? { channelId: UPDATE_CHANNEL } : null,

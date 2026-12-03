@@ -22,7 +22,7 @@ npx expo export --platform web   # quick bundle sanity check without Android SDK
 
 **Device testing:** an Android phone may be attached over USB (`adb devices`; SDK at `%LOCALAPPDATA%\Android\Sdk`). Install the CI or release APK with `adb install -r <apk>`, which keeps the user's data (CI builds use the same debug keystore). Treat the phone's app data as the user's real progress: look, don't log food or tick tasks. Local Gradle builds need a JDK ≤ 23 and fail inside a sandbox that blocks loopback sockets, so prefer the CI artifact.
 
-The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `expo prebuild` → `./gradlew assembleRelease`. Pushing a `v*` tag publishes a GitHub Release.
+The release APK and iOS builds are made in GitHub Actions (`.github/workflows/build.yml`): `expo prebuild` → `./gradlew assembleRelease`. Pushing a `v*` tag publishes a GitHub Release.
 
 ## Architecture rules
 
@@ -45,6 +45,12 @@ The release APK is built in GitHub Actions (`.github/workflows/android.yml`): `e
 4. Commit, then `git tag vX.Y.Z && git push origin main --tags`.
 
 ## Changelog
+
+### v1.4.0 (2026-12-03)
+- **Foods: 719 presets** (from 245). Regional collections live in `src/data/dishes/` (`filipino`, `east_asia`, `south_southeast_asia`, `world`, `staples`) as compact `Row`s (`dishes/types.ts`) and are concatenated in `foods.ts`. New cuisines: `southeast_asian`, `middle_eastern`, `african`, `latin_american`. Tests enforce 500–1000 foods, 150+ per meal, unique names and plausible macros.
+- **Meal planner scales**: `buildMealPlan()` samples each role with a seeded shuffle (`POOL_CAP`, mulberry32) instead of trying every combination, about 15 ms per day's plan. Food search renders at most `MAX_RESULTS` (80) rows.
+- **iOS compatibility**: `app.json` iOS config (bundle id, buildNumber, encryption flag), `eas.json` for signed EAS builds, keyboard avoidance in `Screen` and the food sheet, and iOS-aware update flow (`openUpdate` opens the release page; `UPDATE_HOW_TO` / `UPDATE_ACTION` wording; `UpdateInfo.ipaUrl`).
+- **CI** renamed to `.github/workflows/build.yml`: `check` → `build` (Android) + `ios` (macOS 26, Xcode latest-stable, unsigned `.ipa` + simulator `.zip`) → `release` (on tags; publishes whatever built, requires Android).
 
 ### v1.3.2 (2026-12-02)
 - Fuel food log: meal-window text truncates instead of colliding with the calorie count ("Between meals / post-workout0/229" on the Infinix), and the snack window is shortened to "Between meals".
