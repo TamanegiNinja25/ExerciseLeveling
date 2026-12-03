@@ -109,9 +109,27 @@ jobs:
       - name: Generate native iOS project
         run: npx expo prebuild --platform ios --no-install
 
+      - name: Cache CocoaPods downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      # pod install downloads React Native's prebuilt core (~100 MB); retry if
+      # that download stalls, as happened once on the runner's network.
       - name: Install CocoaPods
         working-directory: ios
-        run: pod install
+        timeout-minutes: 45
+        run: |
+          for attempt in 1 2 3; do
+            if pod install; then exit 0; fi
+            echo "::warning::pod install attempt $attempt failed; retrying in $((attempt * 30))s"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
       - name: Build for devices (unsigned)
         working-directory: ios
