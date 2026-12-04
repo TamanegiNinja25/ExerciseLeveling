@@ -33,6 +33,11 @@ export function TaskRow({ task, onChange, locked, penalty }: {
               <Pressable hitSlop={10} onPress={() => router.push(`/exercise/${task.exerciseId}`)} accessibilityLabel={`How to do ${ex.name}`}>
                 <Icon name="help-circle-outline" size={16} color={colors.info} />
               </Pressable>
+              {task.boost ? (
+                <Text style={{ color: colors.accent, fontSize: 10, fontWeight: '900' }} accessibilityLabel={`Made ${Math.round(task.boost * 100)} percent harder by your ${task.stat} stat`}>
+                  +{Math.round(task.boost * 100)}% {task.stat.toUpperCase()}
+                </Text>
+              ) : null}
               {!locked && (task.exerciseId === 'run' || task.exerciseId === 'walk') && (
                 <Pressable hitSlop={10} onPress={() => router.push('/track')} accessibilityLabel="Track with GPS" style={[styles.row, { gap: 2 }]}>
                   <Icon name="map-marker-path" size={16} color={colors.success} />

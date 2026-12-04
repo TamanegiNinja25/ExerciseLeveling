@@ -1,16 +1,20 @@
-## Exercise Leveling v1.5.0: leaderboard & walk/run tracking
+## Exercise Leveling v1.6.0: drive mode, 1,000+ new foods & stat-shaped training
 
-### 🏆 Leaderboard
-- See who's competing and who's improving: **All-time XP** and **This week** (XP gained in the last 7 days).
-- **Opt-in with a nickname.** Only your nickname, level, rank, XP and streaks are shared. Food, photos, weight and body data never leave your phone.
-- Syncs automatically. Leave at any time and your entry is removed.
-- Open it from **Status → Leaderboard**.
+### 🚗 Walking, running or driving
+- Tracking now tells **walking**, **running** and **riding in a vehicle** apart. A live badge shows which one it detects.
+- Above **18 km/h** (car, bus, jeepney, bike) the session switches to **In a vehicle**. That distance is shown separately and **never** counts toward your Run or Walk quest.
+- Speed is smoothed over several GPS fixes, and you leave vehicle mode only after ~90 s at walking pace, so traffic and red lights don't count as a run.
 
-### 👟 Walk / run tracking
-- **Track walk/run** measures distance with GPS, even with the screen off. Running (faster than 6.5 km/h) fills your **Run** bar automatically; walking fills your **Walk** bar.
-- Tap **TRACK** on the Run or Walk task in today's quest, or use **Status → Track walk/run**.
-- **Auto-detect walking & running** (optional) counts your steps. On iPhone it also counts walks while the app is closed; on Android it counts while the app is open.
-- New permissions are requested only when you use these features: location (while tracking) and motion/physical activity (for step counting).
+### 🍔 1,071 new foods & drinks (1,790 in total)
+- **Fast-food chain menus**: Jollibee, McDonald's, KFC, Burger King, Mang Inasal, Chowking, Greenwich, Shakey's, Bonchon, Max's, Starbucks, 7-Eleven, Lawson, FamilyMart and many more.
+- **Restaurant dishes**, grilled/fried/stewed variations, rice bowls, pasta, sandwiches, salads, pizza, noodle soups, smoothies, packaged snacks, ice cream and cereals.
+- **8 drink categories**: coffee & tea, milk tea, juices & shakes, soft drinks, **energy drinks** (Red Bull, Monster, Cobra, Sting…), **sports & ion drinks** (Pocari Sweat, Pocari Ion Water, Aquarius, Gatorade, Powerade, 100Plus…), alcohol, and water & other drinks.
+- Search by **name or brand**, and filter by **Chain / brand**. Branded values are approximate, so check the packaging or menu.
+- Drinks are left out of the suggested meal plans.
+
+### 💪 Stats shape your training
+- Every point a stat gains makes the exercises it trains **1% harder**, starting from the next quest: STR → push-ups & presses, AGI → runs & cardio, END → sit-ups & core, VIT → squats & walks, FOC → stretching.
+- Boosted tasks show a **+N% STR**-style tag, the Status screen lists your current boosts, and guided workouts scale the same way (up to +100%).
 
 ### Upgrading
-Installs over v1.4.0 and keeps all your progress. iPhone: install the new `.ipa` with Sideloadly/AltStore using the same Apple ID (see [docs/INSTALL_IOS.md](https://github.com/TamanegiNinja25/ExerciseLeveling/blob/main/docs/INSTALL_IOS.md)).
+Installs over v1.5.0 and keeps all your progress. iPhone: install the new `.ipa` with Sideloadly/AltStore using the same Apple ID (see [docs/INSTALL_IOS.md](https://github.com/TamanegiNinja25/ExerciseLeveling/blob/main/docs/INSTALL_IOS.md)).

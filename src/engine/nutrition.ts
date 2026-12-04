@@ -1,4 +1,4 @@
-import { FOOD_PRESETS, type FoodPreset } from '../data/foods';
+import { FOOD_PRESETS, GROUP_INFO, type FoodPreset } from '../data/foods';
 import type { Activity, DateKey, FoodEntry, FoodGroup, Goal, MealSlot, Profile } from './types';
 
 const ACTIVITY_FACTOR: Record<Activity, number> = {
@@ -259,7 +259,7 @@ export function buildMealPlan(targets: Targets, goal: Goal, seed = 0): SlotPlan[
     // With hundreds of foods, trying every combination is too slow on a phone, so
     // each role uses a seeded sample; the seed (day number + shuffles) rotates it.
     const slotSeed = seed * 4 + MEAL_SLOTS.findIndex((m) => m.slot === info.slot);
-    const pool = sample(FOOD_PRESETS.filter((f) => f.meals.includes(info.slot) && f.tag !== 'sugary' && f.kcal > 0), 60, slotSeed);
+    const pool = sample(FOOD_PRESETS.filter((f) => f.meals.includes(info.slot) && f.tag !== 'sugary' && f.kcal > 0 && GROUP_INFO[f.group].kind !== 'drink'), 60, slotSeed);
     const mains = sample(pool.filter((f) => MAIN_GROUPS.includes(f.group)), POOL_CAP.main, slotSeed + 1);
     const bases = sample(pool.filter((f) => BASE_GROUPS.includes(f.group)), POOL_CAP.base, slotSeed + 2);
     const sides = sample(pool.filter((f) => SIDE_GROUPS.includes(f.group)), POOL_CAP.side, slotSeed + 3);

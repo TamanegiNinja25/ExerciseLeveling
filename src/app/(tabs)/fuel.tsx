@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, Icon, Label, Muted, Panel, ProgressBar, Screen, styles, tap } from '@/components/ui';
-import { CUISINE_LABEL, FOOD_PRESETS, GROUP_INFO, TAG_LABEL, type FoodPreset } from '@/data/foods';
+import { BRANDS, CUISINE_LABEL, FOOD_PRESETS, GROUP_INFO, TAG_LABEL, type FoodPreset } from '@/data/foods';
 import { diffDays, todayKey } from '@/engine/dates';
 import { dietModifier } from '@/engine/intensity';
 import { buildMealPlan, computeTargets, GOAL_LABEL, MEAL_SLOTS, mealRhythm, slotForTime, slotShare, totalsFor, type SlotStatus } from '@/engine/nutrition';
@@ -37,6 +37,7 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
   const [group, setGroup] = useState<FoodGroup | null>(null);
   const [cuisine, setCuisine] = useState<Cuisine | null>(null);
   const [mealOnly, setMealOnly] = useState(false);
+  const [brand, setBrand] = useState<string | null>(null);
   const [showCustom, setShowCustom] = useState(false);
   const [custom, setCustom] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '', tag: 'whole' as FoodTag, group: 'grains' as FoodGroup });
 
@@ -51,12 +52,13 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
     const needle = q.trim().toLowerCase();
     return FOOD_PRESETS.filter(
       (f) =>
-        (!needle || f.name.toLowerCase().includes(needle)) &&
+        (!needle || f.name.toLowerCase().includes(needle) || !!f.brand?.toLowerCase().includes(needle)) &&
+        (!brand || f.brand === brand) &&
         (!group || f.group === group) &&
         (!cuisine || f.cuisine === cuisine) &&
         (!mealOnly || f.meals.includes(slot)),
     );
-  }, [q, group, cuisine, mealOnly, slot]);
+  }, [q, group, cuisine, brand, mealOnly, slot]);
 
   const addPreset = (f: FoodPreset) => {
     tap('success');
@@ -121,6 +123,13 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
               <Chip key={c} label={CUISINE_LABEL[c]} active={cuisine === c} color={colors.info} onPress={() => setCuisine(cuisine === c ? null : c)} />
             ))}
           </ScrollView>
+          <Label>Chain / brand</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <Chip label="All" active={!brand} onPress={() => setBrand(null)} />
+            {BRANDS.map((b) => (
+              <Chip key={b} label={b} active={brand === b} color={colors.primary} onPress={() => setBrand(brand === b ? null : b)} />
+            ))}
+          </ScrollView>
           <View style={[styles.row, { gap: 6 }]}>
             <Chip label={`Suits ${slotLabel(slot).toLowerCase()}`} icon="filter" active={mealOnly} color={colors.accent} onPress={() => setMealOnly(!mealOnly)} />
             <Chip label="Custom food" icon="pencil" active={showCustom} onPress={() => setShowCustom(!showCustom)} />
@@ -159,6 +168,7 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
           <Muted style={{ fontSize: 12 }}>
             {results.length} foods{results.length > MAX_RESULTS ? ` · showing ${MAX_RESULTS}, search or filter to narrow` : ''} · tap to add to {slotLabel(slot)}{servings !== 1 ? ` (×${servings})` : ''}
           </Muted>
+          <Muted style={{ fontSize: 11 }}>Values are typical servings and approximate. Branded and chain items vary by country and size, so check the packaging or menu.</Muted>
           {results.slice(0, MAX_RESULTS).map((f) => (
             <Pressable key={f.name} onPress={() => addPreset(f)}>
               <View style={[styles.row, { gap: 10, backgroundColor: colors.panel, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12 }]}>
@@ -166,7 +176,7 @@ function AddFoodModal({ visible, initialSlot, onClose }: { visible: boolean; ini
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '800' }}>{f.name}</Text>
                   <Muted style={{ fontSize: 12 }}>
-                    P {f.protein}g · C {f.carbs}g · F {f.fat}g · {CUISINE_LABEL[f.cuisine]} · <Text style={{ color: TAG_COLOR[f.tag] }}>{TAG_LABEL[f.tag]}</Text>
+                    P {f.protein}g · C {f.carbs}g · F {f.fat}g · {f.brand ?? CUISINE_LABEL[f.cuisine]} · <Text style={{ color: TAG_COLOR[f.tag] }}>{TAG_LABEL[f.tag]}</Text>
                   </Muted>
                 </View>
                 <Text style={{ color: colors.accent, fontWeight: '900' }}>{Math.round(f.kcal * servings)}</Text>

@@ -1,5 +1,5 @@
 import { getExercise } from '../data/exercises';
-import type { DayRecord, FitnessLevel, Goal, Profile, QuestTask, Unit } from './types';
+import type { DayRecord, FitnessLevel, Goal, Profile, QuestTask, Unit, StatKey } from './types';
 
 type Template = { exerciseId: string; amount: number };
 
@@ -51,21 +51,32 @@ export function roundAmount(n: number, unit: Unit): number {
   }
 }
 
-function makeTask(t: Template, multiplier: number, idx: number, prefix = ''): QuestTask {
+function makeTask(t: Template, multiplier: number, idx: number, prefix = '', boosts?: Partial<Record<StatKey, number>>): QuestTask {
   const ex = getExercise(t.exerciseId);
+  const boost = boosts?.[ex.stat] ?? 0;
   return {
     id: `${prefix}${t.exerciseId}_${idx}`,
     exerciseId: ex.id,
     label: `${prefix ? 'Penalty: ' : ''}${ex.name}`,
     unit: ex.unit,
-    target: roundAmount(t.amount * multiplier, ex.unit),
+    target: roundAmount(t.amount * multiplier * (1 + boost), ex.unit),
     done: 0,
     stat: ex.stat,
+    ...(boost > 0 ? { boost } : {}),
   };
 }
 
-export function generateDailyTasks(p: Profile, intensity: number, isRest: boolean): QuestTask[] {
-  if (isRest) return REST_DAY.map((t, i) => makeTask(t, 1, i));
+/** A workout amount scaled by the aligned stat's boost. */
+export function boostedAmount(amount: number, unit: Unit, boost: number): number {
+  return boost > 0 ? roundAmount(amount * (1 + boost), unit) : amount;
+}
+
+/**
+ * Today's quest. `boosts` (from statBoosts) makes each exercise 1% harder per
+ * point gained in the stat it trains, e.g. STR → push-ups, AGI → run.
+ */
+export function generateDailyTasks(p: Profile, intensity: number, isRest: boolean, boosts?: Partial<Record<StatKey, number>>): QuestTask[] {
+  if (isRest) return REST_DAY.map((t, i) => makeTask(t, 1, i, '', boosts));
   const extra = GOAL_EXTRA[p.goal];
   const templates = [...BASE[p.fitness]];
   if (p.goal === 'endurance') templates[3] = { ...templates[3], amount: templates[3].amount * 1.3 };
@@ -74,7 +85,7 @@ export function generateDailyTasks(p: Profile, intensity: number, isRest: boolea
     templates[2] = { ...templates[2], amount: templates[2].amount * 1.2 };
   }
   templates.push({ ...extra, amount: extra.amount * LEVEL_SCALE[p.fitness] });
-  return templates.map((t, i) => makeTask(t, intensity, i));
+  return templates.map((t, i) => makeTask(t, intensity, i, '', boosts));
 }
 
 /**

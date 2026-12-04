@@ -1,4 +1,4 @@
-import type { GameData, MessageKind, Rank, StatKey, Stats } from './types';
+import type { GameData, MessageKind, Rank, StatKey, Stats, FitnessLevel } from './types';
 
 export const STAT_POINTS_PER_LEVEL = 3;
 
@@ -31,6 +31,15 @@ export function canAttempt(playerRank: Rank, workoutRank: Rank): boolean {
   return rankIndex(workoutRank) <= rankIndex(playerRank) + 1;
 }
 
+/** Which daily/workout exercises each stat makes harder (shown in the UI). */
+export const STAT_EXERCISES: Record<StatKey, string> = {
+  str: 'push-ups & presses',
+  agi: 'runs, jumps & cardio',
+  end: 'sit-ups, planks & core',
+  vit: 'squats, legs & walks',
+  foc: 'stretching & mobility',
+};
+
 export const STAT_LABELS: Record<StatKey, { name: string; short: string; desc: string }> = {
   str: { name: 'Strength', short: 'STR', desc: 'Pushing, pulling and lifting power.' },
   agi: { name: 'Agility', short: 'AGI', desc: 'Speed, cardio and explosiveness.' },
@@ -38,6 +47,30 @@ export const STAT_LABELS: Record<StatKey, { name: string; short: string; desc: s
   vit: { name: 'Vitality', short: 'VIT', desc: 'Leg power, recovery and resilience.' },
   foc: { name: 'Focus', short: 'FOC', desc: 'Discipline: streaks, nutrition and consistency.' },
 };
+
+/** Each stat point above your starting value makes aligned exercises 1% harder. */
+export const STAT_BOOST_PER_POINT = 0.01;
+/** Cap: aligned exercises at most double from stats alone. */
+export const STAT_BOOST_CAP = 1;
+
+/** Stats a new player starts with (5 each, plus a fitness-level head start). */
+export function startingStats(fitness: FitnessLevel): Stats {
+  const head = fitness === 'advanced' ? 4 : fitness === 'intermediate' ? 2 : 0;
+  return { str: 5 + head, agi: 5 + head, end: 5 + head, vit: 5 + head, foc: 5 };
+}
+
+export type StatBoosts = Record<StatKey, number>;
+
+/** +1% per point gained above the starting value, per stat (never negative, capped). */
+export function statBoosts(stats: Stats, fitness: FitnessLevel): StatBoosts {
+  const start = startingStats(fitness);
+  const out = {} as StatBoosts;
+  for (const k of Object.keys(start) as StatKey[]) {
+    const gained = Math.max(0, stats[k] - start[k]);
+    out[k] = Math.min(STAT_BOOST_CAP, Math.round(gained * STAT_BOOST_PER_POINT * 100) / 100);
+  }
+  return out;
+}
 
 export function power(stats: Stats, level: number): number {
   const sum = stats.str + stats.agi + stats.end + stats.vit + stats.foc;

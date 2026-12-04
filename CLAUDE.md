@@ -9,7 +9,7 @@ Guidance for Claude Code (and humans) working in this repository, plus a running
 
 - **What:** Exercise Leveling, an offline fitness RPG for Android. Daily quests, XP/levels/ranks E→S, stats, penalties, ranked workouts, nutrition logging, and a calendar where each day's training intensity is derived from consistency, the previous day's diet, and recent misses.
 - **Stack:** Expo SDK 58, React Native 0.88, React 19.3, Expo Router (`src/app`), TypeScript (strict), Zustand + AsyncStorage persistence.
-- **Platforms:** Android is primary (APK via CI). Web runs for previews. iOS is untested.
+- **Platforms:** Android is primary (APK via CI). iOS builds unsigned in CI (sideload, see `docs/INSTALL_IOS.md`). Web runs for previews.
 
 ## Commands
 
@@ -39,12 +39,24 @@ The release APK and iOS builds are made in GitHub Actions (`.github/workflows/bu
 
 ## Release checklist
 
-1. Bump `expo.version` **and** `expo.android.versionCode` in `app.json`, plus `version` in `package.json`.
+1. Bump `expo.version`, `expo.android.versionCode` **and** `expo.ios.buildNumber` in `app.json`, plus `version` in `package.json`.
 2. Update `RELEASE_NOTES.md` and the Changelog below.
 3. `npm run typecheck && npm test`
 4. Commit, then `git tag vX.Y.Z && git push origin main --tags`.
 
 ## Changelog
+
+### v1.6.0 (2026-12-04)
+- **Drive mode** (`engine/activity.ts`): `classifySegment` returns `'drive'` at ≥ `DRIVE_SPEED_MS` (5 m/s, 18 km/h). Only speeds above `MAX_SPEED_MS` (70 m/s) count as a glitch. `nextMode()` picks the session's `MoveMode` from the **median** of the last `SPEED_WINDOW` (5) segment speeds, with hysteresis: once in `drive`, it stays there until the median has been below `DRIVE_EXIT_SPEED_MS` (2.5 m/s) for `DRIVE_EXIT_SEC` (90 s). Drive distance goes to `TrackingSession.driveKm/driveSec` and is never credited. The median lags a couple of fixes when the pace changes, and the tests allow for that. `track.tsx` shows a mode badge and a Vehicle km stat. Cycling above 18 km/h also reads as a vehicle.
+- **Stat boosts** (`engine/leveling.ts`): `statBoosts(stats, fitness)` adds `STAT_BOOST_PER_POINT` (1%) per point above `startingStats(fitness)`, capped at `STAT_BOOST_CAP` (+100%). `generateDailyTasks(..., boosts)` multiplies each task by its exercise's stat boost and stores `QuestTask.boost`, which `TaskRow` shows as `+N% STR`. It is applied in `ensureDay`, so boosts take effect from the next generated quest. Penalty tasks are not boosted. Workout steps use `boostedAmount()`. `STAT_EXERCISES` labels which exercises each stat drives.
+- **Foods: 1,790** (+1,071). New files in `src/data/dishes/`:
+  - `chains.ts`: fast-food, café and convenience-store menus; `Row[9]` is the brand.
+  - `drinks.ts`: branded energy, sports and ion drinks, sodas, bottled teas, dairy and alcohol, plus generated coffee sizes, milk-tea sweetness levels, juices and shakes.
+  - `generated.ts`: protein × cooking method, rice bowls, pasta, sandwiches, salads, pizza, restaurant dishes, packaged snacks, noodle soups, egg breakfasts and smoothies. kcal is computed from the macros.
+
+  Filipino viands also get a "… with rice" meal row. The new drink `FoodGroup`s (`kind: 'drink'`) are `coffee_tea`, `milk_tea`, `juices_shakes`, `soft_drinks`, `energy_drinks`, `sports_drinks` and `alcohol`. `drinkGroup()` re-groups legacy `drinks` rows by name. There is a new cuisine, `restaurant`. Names are deduplicated case-insensitively (first wins). `BRANDS` lists brands by item count.
+- **Fuel food sheet:** search matches brands too, a **Chain / brand** chip row filters by brand, each row shows its brand, and a note says the values are approximate. `buildMealPlan` skips drink groups.
+- **Gotcha:** the shell hook collapses `\\b` in commands, so a regex written from a shell script can end up with a literal backspace (0x08). Edit regexes with the Edit tool and grep for control characters afterwards.
 
 ### v1.5.0 (2026-12-03)
 - **Leaderboard** (`src/leaderboard.ts`, `src/app/leaderboard.tsx`, `supabase/migrations/*`): Supabase project `frluvpjmtaokpiszfnnp` (PersonalProjectsOrg). `public.leaderboard` is publicly readable (RLS select policy, no write grants). Writes go only through the `SECURITY DEFINER` RPCs `submit_score` / `leave_leaderboard`, which verify a per-device secret whose bcrypt hash sits in the non-exposed `private.leaderboard_keys`, validate input, block duplicate nicknames case-insensitively, and throttle to once per 30 s. The client uses REST with the **publishable key** (meant to be public). Opt-in, nickname only; `GameData.social` holds the identity. `weeklyXp()` is in `engine/social.ts`. Free Supabase projects pause after ~1 week idle; restore from the dashboard if the board stops loading.

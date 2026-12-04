@@ -369,8 +369,8 @@ test('version compare and release notes formatting', () => {
   assert.equal(plainNotes('## Title\n**Bold** and `code` [link](http://x)'), 'Title\nBold and code link');
 });
 
-test('foods: 500+ dishes with deep choice for every meal', () => {
-  assert.ok(FOOD_PRESETS.length >= 500 && FOOD_PRESETS.length <= 1000);
+test('foods: 1700+ dishes, drinks and chain items with deep choice for every meal', () => {
+  assert.ok(FOOD_PRESETS.length >= 1700 && FOOD_PRESETS.length <= 2500, `${FOOD_PRESETS.length}`);
   for (const meal of ['breakfast', 'lunch', 'dinner', 'snack'] as const) {
     assert.ok(FOOD_PRESETS.filter((f) => f.meals.includes(meal)).length >= 150, `few ${meal} foods`);
   }
@@ -406,8 +406,10 @@ test('activity: haversine and speed classification', () => {
   assert.equal(classifySegment(c, d).mode, 'walk');
   const [e, f] = path(2, 2, 10); // 0.2 m/s → standing
   assert.equal(classifySegment(e, f).mode, 'still');
-  const [g, h] = path(2, 200, 10); // 20 m/s → car / glitch
-  assert.equal(classifySegment(g, h).mode, 'invalid');
+  const [g, h] = path(2, 200, 10); // 20 m/s → vehicle
+  assert.equal(classifySegment(g, h).mode, 'drive');
+  const [i, j] = path(2, 1000, 10); // 100 m/s → GPS glitch
+  assert.equal(classifySegment(i, j).mode, 'invalid');
 });
 
 test('activity: GPS session accumulates run km and walk time, ignoring bad fixes', () => {
@@ -419,7 +421,8 @@ test('activity: GPS session accumulates run km and walk time, ignoring bad fixes
   const last = run[run.length - 1];
   const walk = path(61, 10, 10).map((p) => ({ ...p, lat: p.lat + (last.lat - 14.5995), t: last.t + 10_000 + (p.t - 1_700_000_000_000) }));
   addFixes(s, walk); // 60 segments × 10 s at 1 m/s = 10 min walking
-  assert.ok(Math.abs(s.walkSec - 610) < 15, `${s.walkSec}`);
+  // The speed median lags a couple of fixes behind a change of pace.
+  assert.ok(Math.abs(s.walkSec - 610) < 40, `${s.walkSec}`);
   const before = s.points;
   addFixes(s, [{ ...walk[walk.length - 1], t: walk[walk.length - 1].t + 5000, accuracy: 80 }]); // inaccurate fix ignored
   assert.equal(s.points, before);
@@ -460,4 +463,76 @@ test('leaderboard: weekly XP sums the last 7 days and never goes negative', () =
   assert.equal(weeklyXp(d, START), 0);
   d.days[addDays(START, -2)] = { ...d.days[START], date: addDays(START, -2), xpDelta: 500 };
   assert.equal(weeklyXp(d, START), 300);
+});
+
+// ── v1.6: drive mode, stat boosts, chains & drinks ─────────────────────────
+import { startingStats, statBoosts, STAT_BOOST_CAP } from '../src/engine/leveling';
+import { boostedAmount } from '../src/engine/quests';
+import { BRANDS } from '../src/data/foods';
+
+test('activity: sustained vehicle speed is logged as drive and never credited', () => {
+  const s = emptySession(0);
+  const drive = path(61, 100, 10); // 10 m/s for 10 min = 6 km in a car
+  const credit = addFixes(s, drive);
+  assert.equal(s.mode, 'drive');
+  assert.ok(Math.abs((s.driveKm ?? 0) - 6) < 0.05, `${s.driveKm}`);
+  assert.ok(credit.runKm < 0.3 && s.runKm < 0.3, 'warm-up fixes before the median settles only');
+  // Stuck in traffic at a jog's pace: still in the vehicle for the first 90 s.
+  const last = drive[drive.length - 1];
+  const shift = (pts: ReturnType<typeof path>, from: { lat: number; t: number }) =>
+    pts.map((p) => ({ ...p, lat: p.lat + (from.lat - 14.5995), t: from.t + 10_000 + (p.t - 1_700_000_000_000) }));
+  const crawl = shift(path(7, 20, 10), last); // 2 m/s for 60 s
+  addFixes(s, crawl);
+  assert.equal(s.mode, 'drive');
+  assert.equal(s.runKm < 0.3, true);
+  // Out of the car and walking for 3 min: back on foot after the exit window.
+  const walk = shift(path(19, 12, 10), crawl[crawl.length - 1]);
+  addFixes(s, walk);
+  assert.equal(s.mode, 'walk');
+  assert.ok(s.walkSec > 0);
+});
+
+test('stat boosts: +1% per point gained in a stat, capped', () => {
+  const start = startingStats('beginner');
+  assert.deepEqual(statBoosts(start, 'beginner'), { str: 0, agi: 0, end: 0, vit: 0, foc: 0 });
+  const b = statBoosts({ ...start, str: start.str + 10, agi: start.agi + 250 }, 'beginner');
+  assert.equal(b.str, 0.1);
+  assert.equal(b.agi, STAT_BOOST_CAP);
+  assert.equal(statBoosts({ ...start, vit: 0 }, 'beginner').vit, 0, 'never negative');
+  assert.equal(boostedAmount(20, 'reps', 0.1), 22);
+  assert.equal(boostedAmount(20, 'reps', 0), 20);
+});
+
+test('stat boosts: STR raises push-ups only', () => {
+  const p = profile();
+  const plain = generateDailyTasks(p, 1, false);
+  const boosted = generateDailyTasks(p, 1, false, { str: 0.1 });
+  const push = (ts: typeof plain) => ts.find((t) => t.exerciseId === 'pushup')!;
+  assert.equal(push(boosted).target, Math.round(push(plain).target * 1.1));
+  assert.equal(push(boosted).boost, 0.1);
+  for (const t of boosted) if (t.stat !== 'str') assert.equal(t.target, plain.find((x) => x.id === t.id)!.target, t.id);
+});
+
+test('game: allocated stat points make the next quest harder', () => {
+  const d = newGame();
+  d.stats.str += 20;
+  rollover(d, addDays(START, 1));
+  const push = d.days[addDays(START, 1)].tasks.find((t) => t.exerciseId === 'pushup');
+  assert.equal(push?.boost, 0.2);
+});
+
+test('foods: chains, brands and every drink category are present', () => {
+  const drinkGroups = (Object.keys(GROUP_INFO) as (keyof typeof GROUP_INFO)[]).filter((g) => GROUP_INFO[g].kind === 'drink');
+  assert.ok(drinkGroups.length >= 7);
+  for (const g of drinkGroups) assert.ok(FOOD_PRESETS.some((f) => f.group === g), `empty drink group ${g}`);
+  const find = (re: RegExp) => FOOD_PRESETS.find((f) => re.test(f.name));
+  assert.equal(find(/^Pocari Sweat/)?.group, 'sports_drinks');
+  assert.equal(find(/^Red Bull/)?.group, 'energy_drinks');
+  assert.equal(find(/^Green tea$/)?.group, 'coffee_tea');
+  assert.ok(BRANDS.length >= 100);
+  for (const chain of ['Jollibee', "McDonald's", 'Mang Inasal', '7-Eleven']) assert.ok(BRANDS.includes(chain), chain);
+  assert.equal(new Set(FOOD_PRESETS.map((f) => f.name.toLowerCase())).size, FOOD_PRESETS.length, 'duplicate names');
+  // The meal planner builds meals from food, not drinks.
+  for (const slot of buildMealPlan(computeTargets(profile()), 'general', 3))
+    for (const o of slot.options) for (const f of o.items) assert.notEqual(GROUP_INFO[f.group].kind, 'drink', f.name);
 });

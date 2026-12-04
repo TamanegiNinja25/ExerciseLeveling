@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Platform, Switch, Text, View } from 'react-native';
 import { GlowText } from '@/components/Flame';
-import { Button, Label, Muted, Panel, ProgressBar, Screen, styles } from '@/components/ui';
+import { Button, Icon, Label, Muted, Panel, ProgressBar, Screen, styles } from '@/components/ui';
 import { formatAmount } from '@/data/exercises';
-import { paceLabel, RUN_CADENCE, RUN_SPEED_MS } from '@/engine/activity';
+import { paceLabel, RUN_CADENCE } from '@/engine/activity';
+import type { MoveMode } from '@/engine/types';
 import { todayKey } from '@/engine/dates';
 import { useGame } from '@/store/useGame';
 import { colors } from '@/theme';
 import { enableAutoActivity, startTracking, stopTracking } from '@/tracking';
+
+const MODE_TITLE: Record<MoveMode, string> = { walk: 'WALKING', run: 'RUNNING', drive: 'IN VEHICLE', still: 'TRACKING' };
+const MODE_ICON: Record<MoveMode, string> = { walk: 'walk', run: 'run-fast', drive: 'car', still: 'map-marker-radius' };
+const MODE_COLOR: Record<MoveMode, string> = { walk: colors.info, run: colors.accent, drive: colors.faint, still: colors.muted };
+const MODE_HINT: Record<MoveMode, string> = {
+  walk: 'Walking: filling your Walk bar',
+  run: 'Running: filling your Run bar',
+  drive: 'Vehicle detected: not counted',
+  still: 'Waiting for movement…',
+};
 
 const clock = (sec: number) => {
   const h = Math.floor(sec / 3600);
@@ -34,7 +45,7 @@ export default function Track() {
   }, [session]);
 
   const elapsed = session ? (now - session.startedAt) / 1000 : 0;
-  const running = !!session && session.movingSec > 0 && (session.km * 1000) / session.movingSec >= RUN_SPEED_MS;
+  const mode: MoveMode = session?.mode ?? 'still';
 
   const start = async () => {
     setBusy(true);
@@ -62,7 +73,13 @@ export default function Track() {
   return (
     <Screen edges={['bottom']}>
       <View style={{ alignItems: 'center', gap: 2 }}>
-        <GlowText size={22}>{session ? (running ? 'RUNNING' : 'TRACKING') : 'WALK / RUN TRACKER'}</GlowText>
+        <GlowText size={22}>{session ? MODE_TITLE[mode] : 'WALK / RUN TRACKER'}</GlowText>
+        {session && (
+          <View style={[styles.row, { gap: 6, backgroundColor: MODE_COLOR[mode] + '26', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }]}>
+            <Icon name={MODE_ICON[mode]} size={16} color={MODE_COLOR[mode]} />
+            <Text style={{ color: MODE_COLOR[mode], fontWeight: '800', fontSize: 12 }}>{MODE_HINT[mode]}</Text>
+          </View>
+        )}
         <Muted style={{ textAlign: 'center' }}>
           Carry your phone while you walk or run. Running distance fills your Run bar and walking time fills your Walk bar.
         </Muted>
@@ -77,7 +94,7 @@ export default function Track() {
         <View style={[styles.row, { justifyContent: 'space-around' }]}>
           <Stat label="Running" value={`${(session?.runKm ?? 0).toFixed(2)} km`} color={colors.accent} />
           <Stat label="Walking" value={`${Math.floor((session?.walkSec ?? 0) / 60)} min`} color={colors.info} />
-          <Stat label="GPS fixes" value={`${session?.points ?? 0}`} />
+          <Stat label="Vehicle" value={`${(session?.driveKm ?? 0).toFixed(1)} km`} color={colors.faint} />
         </View>
         {session ? (
           <Button label={busy ? 'Stopping…' : 'Stop tracking'} icon="stop-circle" variant="danger" disabled={busy} onPress={stop} />
@@ -86,7 +103,7 @@ export default function Track() {
         )}
         {message && <Text style={{ color: colors.accent, fontWeight: '700' }}>{message}</Text>}
         <Muted style={{ fontSize: 11 }}>
-          Faster than 6.5 km/h counts as running; slower movement counts as walking. Tracking continues with the screen off
+          On foot: faster than 6.5 km/h is running, slower is walking. A steady speed above 18 km/h is detected as a vehicle (car, bus, jeepney or bike) and isn't counted until you've been back on foot for 90 seconds. Tracking continues with the screen off
           {Platform.OS === 'android' ? ' (you\'ll see a "Tracking your walk / run" notification)' : ''}. GPS points stay on your phone.
         </Muted>
       </Panel>

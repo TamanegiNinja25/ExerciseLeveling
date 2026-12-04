@@ -4,7 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Icon, Label, Muted, Panel, ProgressBar, RankBadge, Screen, styles, tap } from '@/components/ui';
 import { alternativesFor, formatAmount, getExercise, MUSCLE_LABEL } from '@/data/exercises';
 import { getWorkout, RANK_XP, type WorkoutStep } from '@/data/workouts';
-import { canAttempt, RANK_ORDER } from '@/engine/leveling';
+import { canAttempt, RANK_ORDER, statBoosts } from '@/engine/leveling';
+import { boostedAmount } from '@/engine/quests';
 import { useGame } from '@/store/useGame';
 import { colors, rankColor } from '@/theme';
 
@@ -30,7 +31,16 @@ export default function WorkoutScreen() {
   const equipment = useGame((s) => s.profile!.equipment);
   const finishWorkout = useGame((s) => s.finishWorkout);
 
-  const [steps, setSteps] = useState<WorkoutStep[]>(workout?.steps ?? []);
+  const stats = useGame((s) => s.stats);
+  const fitness = useGame((s) => s.profile!.fitness);
+  // Each exercise is made harder by the stat it trains (+1% per point gained).
+  const [steps, setSteps] = useState<WorkoutStep[]>(() => {
+    const boosts = statBoosts(stats, fitness);
+    return (workout?.steps ?? []).map((s) => {
+      const ex = getExercise(s.exerciseId);
+      return { ...s, amount: boostedAmount(s.amount, ex.unit, boosts[ex.stat]) };
+    });
+  });
   const [swapOpen, setSwapOpen] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>('overview');
   const [stepIdx, setStepIdx] = useState(0);

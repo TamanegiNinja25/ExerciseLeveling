@@ -7,7 +7,7 @@ import {
   Avatar, Button, Icon, Label, Muted, Panel, ProgressBar, RankBadge, Screen, styles, tap,
 } from '@/components/ui';
 import { addDays, formatShort, msUntilMidnight, todayKey } from '@/engine/dates';
-import { power, RANK_THRESHOLDS, STAT_LABELS, xpToNext } from '@/engine/leveling';
+import { power, RANK_THRESHOLDS, STAT_EXERCISES, STAT_LABELS, statBoosts, xpToNext } from '@/engine/leveling';
 import { isEligible, liveReadiness, nextRank, READINESS_LABEL, READINESS_PASS, upcomingWeeklyUpdate } from '@/engine/ranks';
 import type { ReadinessBreakdown } from '@/engine/types';
 import { taskCompletion } from '@/engine/quests';
@@ -57,6 +57,7 @@ export default function Status() {
   const latest = [...fresh].sort((a, b) => BANNER_PRIORITY[b.kind] - BANNER_PRIORITY[a.kind])[0];
   const rankGate = trialRank ? RANK_THRESHOLDS.find((r) => r.rank === trialRank) : undefined;
   const [assigning, setAssigning] = useState(false);
+  const boosts = statBoosts(g.stats, profile.fitness);
 
   return (
     <Screen>
@@ -214,6 +215,7 @@ export default function Status() {
             {g.statPoints > 0
               ? `${g.statPoints} level-up point${g.statPoints === 1 ? '' : 's'} will auto-allocate when you clear today's quest.`
               : 'Level-up points auto-allocate to the stats your quest trains. Bonus points from milestones are yours to assign.'}
+            {' '}Each point makes that stat's exercises 1% harder from your next quest.
           </Text>
         </View>
         {(Object.keys(STAT_LABELS) as StatKey[]).map((k) => (
@@ -223,6 +225,11 @@ export default function Status() {
                 {STAT_LABELS[k].short} <Text style={{ color: colors.muted, fontWeight: '600' }}>{STAT_LABELS[k].name}</Text>
               </Text>
               <Muted style={{ fontSize: 12 }}>{STAT_LABELS[k].desc}</Muted>
+              {boosts[k] > 0 && (
+                <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '800' }}>
+                  +{Math.round(boosts[k] * 100)}% {STAT_EXERCISES[k]}
+                </Text>
+              )}
             </View>
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: '900', marginHorizontal: 12, fontVariant: ['tabular-nums'] }}>{g.stats[k]}</Text>
             {assigning && g.bonusPoints > 0 && (

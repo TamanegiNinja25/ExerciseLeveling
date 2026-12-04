@@ -1,5 +1,8 @@
 import type { Cuisine, FoodGroup, FoodTag, MealSlot } from '../engine/types';
+import { CHAINS } from './dishes/chains';
+import { DRINKS } from './dishes/drinks';
 import { EAST_ASIA } from './dishes/east_asia';
+import { GENERATED } from './dishes/generated';
 import { FILIPINO } from './dishes/filipino';
 import { SOUTH_SOUTHEAST_ASIA } from './dishes/south_southeast_asia';
 import { STAPLES } from './dishes/staples';
@@ -17,6 +20,8 @@ export interface FoodPreset {
   cuisine: Cuisine;
   /** Meals this food suits, used for meal-plan suggestions and filtering. */
   meals: MealSlot[];
+  /** Restaurant chain or product brand, when the item is a branded menu item. */
+  brand?: string;
 }
 
 export const TAG_LABEL: Record<FoodTag, string> = {
@@ -26,7 +31,7 @@ export const TAG_LABEL: Record<FoodTag, string> = {
 };
 
 /** `nutrient` groups count toward the daily food-group check; `dish` groups describe prepared dishes. */
-export const GROUP_INFO: Record<FoodGroup, { label: string; icon: string; kind: 'nutrient' | 'dish' | 'other' }> = {
+export const GROUP_INFO: Record<FoodGroup, { label: string; icon: string; kind: 'nutrient' | 'dish' | 'drink' | 'other' }> = {
   grains: { label: 'Grains & starches', icon: 'rice', kind: 'nutrient' },
   meat: { label: 'Meat & poultry', icon: 'food-drumstick', kind: 'nutrient' },
   seafood: { label: 'Fish & seafood', icon: 'fish', kind: 'nutrient' },
@@ -40,7 +45,14 @@ export const GROUP_INFO: Record<FoodGroup, { label: string; icon: string; kind: 
   street_food: { label: 'Street food', icon: 'food-takeout-box', kind: 'dish' },
   desserts: { label: 'Desserts & kakanin', icon: 'cupcake', kind: 'dish' },
   snacks_sweets: { label: 'Snacks & sweets', icon: 'cookie', kind: 'other' },
-  drinks: { label: 'Drinks', icon: 'cup', kind: 'other' },
+  coffee_tea: { label: 'Coffee & tea', icon: 'coffee', kind: 'drink' },
+  milk_tea: { label: 'Milk tea & boba', icon: 'cup-outline', kind: 'drink' },
+  juices_shakes: { label: 'Juices & shakes', icon: 'blender', kind: 'drink' },
+  soft_drinks: { label: 'Sodas & soft drinks', icon: 'bottle-soda', kind: 'drink' },
+  energy_drinks: { label: 'Energy drinks', icon: 'lightning-bolt', kind: 'drink' },
+  sports_drinks: { label: 'Sports & ion drinks', icon: 'water-plus', kind: 'drink' },
+  alcohol: { label: 'Beer, wine & spirits', icon: 'glass-cocktail', kind: 'drink' },
+  drinks: { label: 'Water & other drinks', icon: 'cup-water', kind: 'drink' },
   supplements: { label: 'Supplements', icon: 'bottle-tonic-plus', kind: 'other' },
 };
 
@@ -62,6 +74,7 @@ export const CUISINE_LABEL: Record<Cuisine, string> = {
   latin_american: 'Latin American',
   western: 'Western',
   fast_food: 'Fast food',
+  restaurant: 'Restaurant',
   convenience: 'Convenience store',
   cafe: 'Café & bakery',
 };
@@ -343,9 +356,47 @@ const ROWS: Row[] = [
 ];
 
 /** Core list above plus the regional dish collections in ./dishes. */
-const ALL_ROWS: Row[] = [...ROWS, ...FILIPINO, ...EAST_ASIA, ...SOUTH_SOUTHEAST_ASIA, ...WORLD, ...STAPLES];
+const BASE_ROWS: Row[] = [...ROWS, ...FILIPINO, ...EAST_ASIA, ...SOUTH_SOUTHEAST_ASIA, ...WORLD, ...STAPLES, ...CHAINS, ...DRINKS, ...GENERATED];
 
-export const FOOD_PRESETS: FoodPreset[] = ALL_ROWS.map(([name, kcal, protein, carbs, fat, tag, group, cuisine, meals]) => ({
+/** Filipino viands are usually ordered as rice meals: "<ulam> with rice" (+1 cup rice). */
+const RICE_MEAL_GROUPS: FoodGroup[] = ['meat', 'seafood', 'plant_protein', 'vegetables', 'soups_stews'];
+const RICE_MEALS: Row[] = BASE_ROWS.filter(
+  ([name, , , , , , group, cuisine, meals]) =>
+    cuisine === 'filipino' && RICE_MEAL_GROUPS.includes(group) && /[LD]/.test(meals) && !/rice/i.test(name),
+).map(([name, kcal, p, c, f, tag]) => [`${name} with rice`, kcal + 240, p + 4, c + 53, f, tag, 'mixed_dishes', 'filipino', 'LD'] as Row);
+
+/** Older rows used the catch-all 'drinks' group; sort them into the drink categories. */
+function drinkGroup(name: string, group: FoodGroup): FoodGroup {
+  if (group !== 'drinks') return group;
+  const n = name.toLowerCase();
+  if (/beer|wine|soju|sake|whisk|vodka|rum|gin\b/.test(n)) return 'alcohol';
+  if (/bubble|milk tea|boba/.test(n)) return 'milk_tea';
+  if (/sports|electrolyte|pocari|gatorade/.test(n)) return 'sports_drinks';
+  if (/soda|cola|sprite|iced tea/.test(n)) return 'soft_drinks';
+  if (/kombucha/.test(n)) return 'soft_drinks';
+  if (/coffee|kape|barako|latte|frappuccino|americano|cappuccino|chai|teh |\btea|chocolate/.test(n)) return 'coffee_tea';
+  if (/juice|shake|smoothie|lassi|gulaman|coconut water|melon/.test(n)) return 'juices_shakes';
+  return group;
+}
+
+const seen = new Set<string>();
+const ALL_ROWS: Row[] = [...BASE_ROWS, ...RICE_MEALS]
+  // Generated families can collide with hand-written dishes; the first one wins.
+  .filter((r) => !seen.has(r[0].toLowerCase()) && !!seen.add(r[0].toLowerCase()))
+  .map((r) => {
+    const g = drinkGroup(r[0], r[6]);
+    return g === r[6] ? r : ([...r.slice(0, 6), g, ...r.slice(7)] as Row);
+  });
+
+export const FOOD_PRESETS: FoodPreset[] = ALL_ROWS.map(([name, kcal, protein, carbs, fat, tag, group, cuisine, meals, brand]) => ({
   name, kcal, protein, carbs, fat, tag, group, cuisine,
   meals: meals.split('').map((l) => MEAL_LETTER[l]),
+  ...(brand ? { brand } : {}),
 }));
+
+/** Brands / chains with at least one item, most items first. */
+export const BRANDS: string[] = (() => {
+  const counts = new Map<string, number>();
+  for (const f of FOOD_PRESETS) if (f.brand) counts.set(f.brand, (counts.get(f.brand) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([b]) => b);
+})();

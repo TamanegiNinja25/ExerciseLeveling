@@ -7,7 +7,7 @@ import { getWorkout, RANK_XP } from '../data/workouts';
 import { checkAchievements } from './achievements';
 import { addDays, diffDays, weekday } from './dates';
 import { computeIntensity, nextProgression } from './intensity';
-import { grantXp, loseXp, pushMessage, questReward, xpToNext } from './leveling';
+import { grantXp, loseXp, pushMessage, questReward, statBoosts, xpToNext } from './leveling';
 import { allocateBonus, autoAllocate, grantBonus, milestone } from './points';
 import { runWeeklyUpdates } from './ranks';
 import { totalsFor } from './nutrition';
@@ -79,7 +79,7 @@ export function ensureDay(d: GameData, date: DateKey): DayRecord | null {
     isRest,
     grace: date === d.profile.createdAt,
     intensity,
-    tasks: generateDailyTasks(d.profile, intensity.total, isRest),
+    tasks: generateDailyTasks(d.profile, intensity.total, isRest, statBoosts(d.stats, d.profile.fitness)),
     penaltyTasks: prev && prev.status === 'missed' && !prev.grace ? generatePenaltyTasks(prev) : [],
     status: isRest ? 'rest' : 'pending',
     claimed: false,

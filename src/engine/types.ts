@@ -15,11 +15,13 @@ export type FoodGroup =
   | 'grains' | 'meat' | 'seafood' | 'dairy_eggs' | 'plant_protein' | 'vegetables'
   | 'fruit' | 'nuts_fats' | 'drinks' | 'snacks_sweets' | 'supplements'
   // Dish types (complete dishes rather than single ingredients)
-  | 'mixed_dishes' | 'soups_stews' | 'street_food' | 'desserts';
+  | 'mixed_dishes' | 'soups_stews' | 'street_food' | 'desserts'
+  // Drink types
+  | 'coffee_tea' | 'milk_tea' | 'juices_shakes' | 'soft_drinks' | 'energy_drinks' | 'sports_drinks' | 'alcohol';
 export type Cuisine =
   | 'home' | 'filipino' | 'japanese' | 'korean' | 'chinese' | 'thai_viet' | 'indian' | 'asian'
   | 'southeast_asian' | 'mediterranean' | 'middle_eastern' | 'african' | 'italian' | 'mexican'
-  | 'latin_american' | 'western' | 'fast_food' | 'convenience' | 'cafe';
+  | 'latin_american' | 'western' | 'fast_food' | 'restaurant' | 'convenience' | 'cafe';
 
 export interface Profile {
   name: string;
@@ -48,6 +50,8 @@ export interface QuestTask {
   target: number;
   done: number;
   stat: StatKey;
+  /** Extra difficulty from the aligned stat, e.g. 0.12 = +12% (absent before v1.6). */
+  boost?: number;
 }
 
 export interface IntensityBreakdown {
@@ -153,14 +157,25 @@ export interface GeoPoint {
   accuracy?: number;
 }
 
+export type MoveMode = 'walk' | 'run' | 'drive' | 'still';
+
 export interface TrackingSession {
   startedAt: number;
   last: GeoPoint | null;
+  /** Distance on foot (walking + running); vehicle distance is kept separately. */
   km: number;
   runKm: number;
   walkSec: number;
   movingSec: number;
   points: number;
+  /** Current detected activity (absent on sessions from before v1.6). */
+  mode?: MoveMode;
+  /** Last few segment speeds (m/s) used to smooth the mode. */
+  speeds?: number[];
+  driveKm?: number;
+  driveSec?: number;
+  /** While in a vehicle: when speed first dropped to on-foot levels. */
+  slowSince?: number | null;
 }
 
 export interface DayActivity {
